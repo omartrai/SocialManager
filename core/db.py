@@ -1,0 +1,206 @@
+import json
+import sqlite3
+from datetime import datetime, timezone
+
+from .config import DB_PATH, DEFAULT_AUTOPILOT, DEFAULT_BRAND, DEFAULT_PROMPTS
+
+JSON_COLS = ("content", "media", "accounts", "options", "result", "warnings")
+PROFILE_JSON = ("brand", "prompts", "accounts")
+
+
+def utcnow():
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def conn():
+    c = sqlite3.connect(DB_PATH, timeout=30)
+    c.row_factory = sqlite3.Row
+    c.execute("PRAGMA journal_mode=WAL")
+    return c
+
+
+def init():
+    with conn() as c:
+        c.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
+            CREATE TABLE IF NOT EXISTS profiles (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT, brand TEXT DEFAULT '{}', prompts TEXT DEFAULT '{}', accounts TEXT DEFAULT '[]',
+                created_at TEXT, updated_at TEXT
+            );
+            CREATE TABLE IF NOT EXISTS posts (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                profile_id INTEGER,
+                created_at TEXT, updated_at TEXT,
+                format TEXT, topic TEXT, status TEXT, source TEXT DEFAULT 'manual',
+                content TEXT, caption TEXT, media TEXT DEFAULT '[]',
+                accounts TEXT DEFAULT '[]', options TEXT DEFAULT '{}',
+                scheduled_at TEXT, published_at TEXT,
+                external_id TEXT, result TEXT, error TEXT, warnings TEXT DEFAULT '[]'
+            );
+            CREATE INDEX IF NOT EXISTS idx_posts_status ON posts(status, scheduled_at);
+            """
+        )
+        c.execute("UPDATE posts SET status='failed', error='Interrupted by restart during generation' WHERE status='generating'")
+        c.execute("UPDATE posts SET status='failed', error='Interrupted during publishing - check Postiz before retrying' "
+                  "WHERE status='publishing'")
+        if not c.execute("SELECT 1 FROM profiles LIMIT 1").fetchone():
+            now = utcnow()
+            c.execute("INSERT INTO profiles(name,brand,prompts,accounts,created_at,updated_at) VALUES(?,?,?,?,?,?)",
+                      (DEFAULT_BRAND["name"], json.dumps(DEFAULT_BRAND), "{}", "[]", now, now))
+
+
+# ---------------------------------------------------------------- settings
+def get_setting(key, default=None):
+    with conn() as c:
+        row = c.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
+    return default if row is None else json.loads(row["value"])
+
+
+def set_setting(key, value):
+    with conn() as c:
+        c.execute("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                  (key, json.dumps(value)))
+
+
+def autopilot():
+    a = dict(DEFAULT_AUTOPILOT)
+    a.update(get_setting("autopilot", {}) or {})
+    return a
+
+
+# ---------------------------------------------------------------- profiles
+def _profile(r):
+    if r is None:
+        return None
+    p = dict(r)
+    for k in PROFILE_JSON:
+        p[k] = json.loads(p[k] or ("[]" if k == "accounts" else "{}"))
+    brand = {**DEFAULT_BRAND, **p["brand"]}
+    brand["colors"] = {**DEFAULT_BRAND["colors"], **(p["brand"].get("colors") or {})}
+    brand["name"] = p["name"] or brand["name"]
+    p["brand"] = brand
+    # prompts: only overrides are stored; "effective" merges defaults
+    p["prompts_effective"] = {**DEFAULT_PROMPTS, **{k: v for k, v in p["prompts"].items() if v and v.strip()}}
+    return p
+
+
+def list_profiles():
+    with conn() as c:
+        return [_profile(r) for r in c.execute("SELECT * FROM profiles ORDER BY id").fetchall()]
+
+
+def get_profile(pid):
+    with conn() as c:
+        return _profile(c.execute("SELECT * FROM profiles WHERE id=?", (pid,)).fetchone())
+
+
+def save_profile(pid, name=None, brand=None, prompts=None, accounts=None):
+    now = utcnow()
+    with conn() as c:
+        if pid is None:
+            cur = c.execute("INSERT INTO profiles(name,brand,prompts,accounts,created_at,updated_at) VALUES(?,?,?,?,?,?)",
+                            (name or "New profile", json.dumps(brand or DEFAULT_BRAND), json.dumps(prompts or {}),
+                             json.dumps(accounts or []), now, now))
+            return cur.lastrowid
+        fields = {"updated_at": now}
+        if name is not None:
+            fields["name"] = name
+        if brand is not None:
+            fields["brand"] = json.dumps(brand)
+        if prompts is not None:
+            # store only what differs from defaults, so default improvements still flow in
+            fields["prompts"] = json.dumps({k: v for k, v in prompts.items()
+                                            if k in DEFAULT_PROMPTS and v and v.strip() != DEFAULT_PROMPTS[k].strip()})
+        if accounts is not None:
+            fields["accounts"] = json.dumps(accounts)
+        c.execute(f"UPDATE profiles SET {','.join(f'{k}=?' for k in fields)} WHERE id=?", (*fields.values(), pid))
+        return pid
+
+
+def delete_profile(pid):
+    with conn() as c:
+        c.execute("DELETE FROM profiles WHERE id=?", (pid,))
+
+
+# ---------------------------------------------------------------- posts
+def _row(r):
+    if r is None:
+        return None
+    d = dict(r)
+    for k in JSON_COLS:
+        if d.get(k):
+            try:
+                d[k] = json.loads(d[k])
+            except Exception:
+                pass
+    d["warnings"] = d.get("warnings") or []
+    return d
+
+
+def _ser(fields):
+    for k in JSON_COLS:
+        if k in fields and fields[k] is not None and not isinstance(fields[k], str):
+            fields[k] = json.dumps(fields[k])
+    return fields
+
+
+def insert_post(**fields):
+    fields.setdefault("created_at", utcnow())
+    fields["updated_at"] = utcnow()
+    _ser(fields)
+    with conn() as c:
+        cur = c.execute(f"INSERT INTO posts({','.join(fields)}) VALUES({','.join('?' * len(fields))})", tuple(fields.values()))
+        return cur.lastrowid
+
+
+def update_post(pid, **fields):
+    fields["updated_at"] = utcnow()
+    _ser(fields)
+    with conn() as c:
+        c.execute(f"UPDATE posts SET {','.join(f'{k}=?' for k in fields)} WHERE id=?", (*fields.values(), pid))
+
+
+def claim_post(pid, from_status, to_status):
+    with conn() as c:
+        return c.execute("UPDATE posts SET status=?, updated_at=? WHERE id=? AND status=?",
+                         (to_status, utcnow(), pid, from_status)).rowcount == 1
+
+
+def get_post(pid):
+    with conn() as c:
+        return _row(c.execute("SELECT * FROM posts WHERE id=?", (pid,)).fetchone())
+
+
+def list_posts(status=None, profile_id=None, limit=200):
+    q, args = "SELECT * FROM posts WHERE 1=1", []
+    if status:
+        st = status.split(",")
+        q += f" AND status IN ({','.join('?' * len(st))})"
+        args += st
+    if profile_id:
+        q += " AND profile_id=?"
+        args.append(profile_id)
+    q += " ORDER BY COALESCE(scheduled_at, created_at) DESC LIMIT ?" if status else " ORDER BY id DESC LIMIT ?"
+    with conn() as c:
+        return [_row(r) for r in c.execute(q, (*args, limit)).fetchall()]
+
+
+def due_posts(now_iso):
+    with conn() as c:
+        return [r["id"] for r in c.execute(
+            "SELECT id FROM posts WHERE status='scheduled' AND scheduled_at IS NOT NULL AND scheduled_at<=? ORDER BY scheduled_at",
+            (now_iso,)).fetchall()]
+
+
+def recent_topics(profile_id, n=25):
+    with conn() as c:
+        rows = c.execute("SELECT topic FROM posts WHERE profile_id=? AND topic!='' ORDER BY id DESC LIMIT ?",
+                         (profile_id, n)).fetchall()
+    return [r["topic"] for r in rows]
+
+
+def delete_post(pid):
+    with conn() as c:
+        c.execute("DELETE FROM posts WHERE id=?", (pid,))

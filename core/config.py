@@ -1,0 +1,151 @@
+import os
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+FONTS_DIR = ROOT / "fonts"
+
+DATA_DIR = Path(os.getenv("DATA_DIR", ROOT / "data"))
+MEDIA_DIR = DATA_DIR / "media"
+MUSIC_DIR = DATA_DIR / "music"
+DB_PATH = DATA_DIR / "studio.db"
+for d in (DATA_DIR, MEDIA_DIR, MUSIC_DIR):
+    d.mkdir(parents=True, exist_ok=True)
+
+
+def env(key, default=""):
+    v = os.getenv(key)
+    return v.strip() if v and v.strip() else default
+
+
+APP_NAME = env("APP_NAME", "Noria Studio")
+APP_PASSWORD = env("APP_PASSWORD")
+SECRET_KEY = env("SECRET_KEY", "change-me-" + (APP_PASSWORD or "dev"))
+TIMEZONE = env("TIMEZONE", "Africa/Casablanca")
+
+# Text generation (any OpenAI-compatible endpoint; OpenRouter by default)
+LLM_BASE_URL = env("LLM_BASE_URL", "https://openrouter.ai/api/v1").rstrip("/")
+LLM_API_KEY = env("LLM_API_KEY", env("OPENROUTER_API_KEY"))
+LLM_MODEL = env("LLM_MODEL", "openrouter/free")
+
+# Image generation: pollinations | fal | openrouter | none
+IMAGE_PROVIDER = env("IMAGE_PROVIDER", "pollinations").lower()
+POLLINATIONS_TOKEN = env("POLLINATIONS_TOKEN")
+POLLINATIONS_MODEL = env("POLLINATIONS_MODEL", "flux")
+FAL_KEY = env("FAL_KEY")
+FAL_MODEL = env("FAL_MODEL", "fal-ai/flux/schnell")
+OPENROUTER_API_KEY = env("OPENROUTER_API_KEY", LLM_API_KEY)
+OPENROUTER_IMAGE_MODEL = env("OPENROUTER_IMAGE_MODEL", "google/gemini-2.5-flash-image")
+
+# Publishing via Postiz public API
+POSTIZ_API_KEY = env("POSTIZ_API_KEY")
+# Self-hosted: https://<your-postiz-domain>/api/public/v1  |  Cloud: https://api.postiz.com/public/v1
+POSTIZ_BASE_URL = env("POSTIZ_BASE_URL", "https://api.postiz.com/public/v1").rstrip("/")
+TIKTOK_PRIVACY = env("TIKTOK_PRIVACY", "PUBLIC_TO_EVERYONE")
+TIKTOK_POSTING_METHOD = env("TIKTOK_POSTING_METHOD", "DIRECT_POST")  # or UPLOAD (TikTok inbox)
+TIKTOK_AI_LABEL = env("TIKTOK_AI_LABEL", "true").lower() == "true"
+
+TTS_VOICE = env("TTS_VOICE", "en-US-AndrewNeural")
+FORMATS = ("image", "carousel", "video")
+
+DEFAULT_BRAND = {
+    "name": "Noria",
+    "handle": "@noria",
+    "niche": "",
+    "description": "",
+    "audience": "",
+    "tone": "warm, confident, concise, no fluff",
+    "language": "English",
+    "pillars": ["practical tips", "inspiration", "behind the scenes", "product highlights", "myths vs facts"],
+    "cta": "Follow for more",
+    "hashtags": [],
+    "colors": {"bg": "#10202E", "accent": "#E8B04B", "text": "#FFFFFF"},
+    "font": "montserrat",
+    "image_style": "cinematic editorial photography, soft natural light, rich colors, shallow depth of field",
+    "avoid": "text, letters, logos, watermarks",
+    "voice": TTS_VOICE,
+    "music": True,
+}
+
+# ---------------------------------------------------------------- editable prompts
+# Placeholders use {{name}}. The JSON output schema is appended automatically (not editable),
+# so edits can never break parsing.
+PROMPT_VARS = {
+    "name": "Brand / account name",
+    "handle": "@handle",
+    "niche": "Niche",
+    "description": "What the brand is / sells",
+    "audience": "Target audience",
+    "tone": "Tone of voice",
+    "language": "Output language",
+    "pillars": "Content pillars, comma separated",
+    "cta": "Call to action",
+    "topic": "Requested topic (may be empty)",
+    "topic_line": "Topic instruction (requested topic, or 'pick a fresh one, avoid recent: …')",
+    "recent_topics": "Last 25 topics of this profile",
+    "count": "Number of slides / scenes",
+    "format": "image | carousel | video",
+    "date": "Today's date",
+    "weekday": "Today's weekday",
+    "image_style": "Image style",
+    "avoid": "Things to avoid in images",
+}
+
+DEFAULT_PROMPTS = {
+    "system": """You are a senior social media strategist and copywriter for Instagram and TikTok.
+You write specific, valuable, non-generic content that earns saves and shares. You reply with JSON only.
+
+Brand: {{name}} ({{handle}})
+Niche: {{niche}}
+What it is: {{description}}
+Audience: {{audience}}
+Tone of voice: {{tone}}
+Content pillars: {{pillars}}
+Call to action: {{cta}}
+Write ALL text in: {{language}}""",
+    "image": """Create a single-image Instagram post.
+{{topic_line}}
+The hook must stop the scroll in under 2 seconds. The caption tells a mini story or gives one concrete takeaway, then ends with the CTA.""",
+    "carousel": """Create a {{count}}-slide Instagram carousel.
+{{topic_line}}
+Slide 1 = a bold hook promising a clear payoff. Slides 2 to {{count}}-1 = one concrete, actionable point each (no filler).
+Last slide = CTA. Keep titles short and punchy.""",
+    "video": """Create a {{count}}-scene vertical short video (Reels / TikTok).
+{{topic_line}}
+Scene 1 is the hook (pattern interrupt). Each scene: short on-screen text + 1-2 sentence voiceover.
+Total narration about {{count}}x5 seconds. Last scene = CTA.""",
+    "topic_new": "Choose a fresh, specific, high-engagement topic from the content pillars. Do NOT repeat these recent topics: {{recent_topics}}",
+    "topic_given": "Topic / angle requested: {{topic}}",
+    "image_suffix": "Style: {{image_style}}. Avoid: {{avoid}}. Vertical composition, high detail, photorealistic.",
+}
+
+SCHEMAS = {
+    "image": """{
+  "topic": "short topic label (3-6 words)",
+  "hook": "scroll-stopping headline, max 8 words",
+  "subtext": "supporting line, max 16 words",
+  "image_prompt": "detailed English prompt for a photo that fits the post, NO text in image",
+  "caption": "caption, line breaks allowed, ends with the CTA, NO hashtags",
+  "hashtags": ["#tag", "... 6-10 relevant hashtags"]
+}""",
+    "carousel": """{
+  "topic": "short topic label (3-6 words)",
+  "slides": [
+    {"title": "hook headline, max 8 words", "body": "teaser line, max 14 words", "image_prompt": "English photo prompt, NO text"},
+    {"title": "point title, max 7 words", "body": "1-3 short sentences, max 35 words", "image_prompt": "English photo prompt, NO text"},
+    {"title": "closing CTA headline, max 7 words", "body": "max 18 words", "image_prompt": ""}
+  ],
+  "caption": "caption, ends with the CTA, NO hashtags",
+  "hashtags": ["#tag", "... 6-10 relevant hashtags"]
+}""",
+    "video": """{
+  "topic": "short topic label (3-6 words)",
+  "title": "on-screen hook for the first seconds, max 8 words",
+  "scenes": [
+    {"text": "on-screen caption, max 9 words", "narration": "voiceover, 1-2 short sentences", "image_prompt": "English vertical photo prompt, NO text"}
+  ],
+  "caption": "short punchy caption, ends with the CTA, NO hashtags",
+  "hashtags": ["#tag", "... 5-8 relevant hashtags"]
+}""",
+}
+
+DEFAULT_AUTOPILOT = {"enabled": False, "auto_approve": False, "slots": []}

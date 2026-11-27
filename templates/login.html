@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Noria Studio · Sign in</title><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="/static/app.css"><script>try{document.documentElement.dataset.theme=localStorage.getItem("theme")||"dark"}catch(e){}</script></head>
+<body class="login">
+<form method="post" class="card login-card">
+  <div class="brandmark"><span class="dot"></span><span class="lbl">{{ app_name }}</span></div><p class="muted" style="margin:0">Sign in to continue</p>
+  <input type="password" name="password" placeholder="Password" autofocus required>
+  {% if error %}<div class="err">{{ error }}</div>{% endif %}
+  <button class="btn primary">Sign in</button>
+</form>
+</body></html>

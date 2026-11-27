@@ -1,0 +1,109 @@
+import base64
+import io
+import random
+import time
+from urllib.parse import quote
+
+import requests
+from PIL import Image, ImageOps
+
+from . import config
+
+
+class ImageError(Exception):
+    pass
+
+
+def _aspect(w, h):
+    from math import gcd
+
+    g = gcd(w, h)
+    return f"{w // g}:{h // g}"
+
+
+def _pollinations(prompt, w, h, seed):
+    url = (
+        f"https://image.pollinations.ai/prompt/{quote(prompt[:1500])}"
+        f"?width={w}&height={h}&seed={seed}&nologo=true&private=true&model={config.POLLINATIONS_MODEL}"
+    )
+    headers = {"Authorization": f"Bearer {config.POLLINATIONS_TOKEN}"} if config.POLLINATIONS_TOKEN else {}
+    r = requests.get(url, headers=headers, timeout=180)
+    if r.status_code != 200 or not r.headers.get("content-type", "").startswith("image"):
+        raise ImageError(f"pollinations {r.status_code}: {r.text[:200]}")
+    return Image.open(io.BytesIO(r.content))
+
+
+def _fal(prompt, w, h, seed):
+    if not config.FAL_KEY:
+        raise ImageError("FAL_KEY not set")
+    r = requests.post(
+        f"https://fal.run/{config.FAL_MODEL}",
+        headers={"Authorization": f"Key {config.FAL_KEY}", "Content-Type": "application/json"},
+        json={"prompt": prompt, "image_size": {"width": w, "height": h}, "num_images": 1, "seed": seed,
+              "enable_safety_checker": True},
+        timeout=180,
+    )
+    if r.status_code >= 400:
+        raise ImageError(f"fal {r.status_code}: {r.text[:300]}")
+    url = r.json()["images"][0]["url"]
+    return Image.open(io.BytesIO(requests.get(url, timeout=120).content))
+
+
+def _openrouter(prompt, w, h, seed):
+    if not config.OPENROUTER_API_KEY:
+        raise ImageError("OPENROUTER_API_KEY not set")
+    ar = _aspect(w, h)
+    r = requests.post(
+        "https://openrouter.ai/api/v1/chat/completions",
+        headers={"Authorization": f"Bearer {config.OPENROUTER_API_KEY}", "Content-Type": "application/json"},
+        json={
+            "model": config.OPENROUTER_IMAGE_MODEL,
+            "messages": [{"role": "user", "content": f"Generate an image ({ar} vertical). {prompt}"}],
+            "modalities": ["image", "text"],
+            "image_config": {"aspect_ratio": ar},
+        },
+        timeout=180,
+    )
+    if r.status_code >= 400:
+        raise ImageError(f"openrouter {r.status_code}: {r.text[:300]}")
+    msg = r.json()["choices"][0]["message"]
+    imgs = msg.get("images") or []
+    if not imgs:
+        raise ImageError("openrouter returned no image")
+    url = imgs[0]["image_url"]["url"]
+    if url.startswith("data:"):
+        return Image.open(io.BytesIO(base64.b64decode(url.split(",", 1)[1])))
+    return Image.open(io.BytesIO(requests.get(url, timeout=120).content))
+
+
+PROVIDERS = {"pollinations": _pollinations, "fal": _fal, "openrouter": _openrouter}
+
+
+def gradient(w, h, c1, c2):
+    top = Image.new("RGB", (w, h), c1)
+    bottom = Image.new("RGB", (w, h), c2)
+    mask = Image.linear_gradient("L").resize((w, h))
+    return Image.composite(bottom, top, mask)
+
+
+def generate(prompt, w, h, brand, seed=None):
+    """Returns (PIL.Image RGB exactly w x h, warning|None). Never raises: falls back to a brand gradient."""
+    seed = seed or random.randint(1, 10_000_000)
+    full = prompt  # style suffix is added by the caller from the profile's prompt template
+    provider = config.IMAGE_PROVIDER
+    fn = PROVIDERS.get(provider)
+    err = None
+    if fn:
+        for attempt in range(2):
+            try:
+                img = fn(full, w, h, seed + attempt)
+                return ImageOps.fit(img.convert("RGB"), (w, h), Image.LANCZOS), None
+            except Exception as e:  # noqa: BLE001
+                err = f"{provider}: {e}"
+                time.sleep(3)
+    c = brand["colors"]
+    warn = f"Last error: {err[:200]}" if err else None
+    bg = ImageOps.colorize(Image.new("L", (1, 1), 0), c["bg"], c["bg"]).getpixel((0, 0))
+    ac = ImageOps.colorize(Image.new("L", (1, 1), 0), c["accent"], c["accent"]).getpixel((0, 0))
+    mid = tuple(int(b * 0.65 + a * 0.35) for b, a in zip(bg, ac))
+    return gradient(w, h, bg, mid), warn

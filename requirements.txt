@@ -1,0 +1,6 @@
+flask==3.1.*
+gunicorn==23.*
+requests==2.*
+pillow==11.*
+apscheduler==3.11.*
+edge-tts==7.*

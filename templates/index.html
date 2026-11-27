@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ app_name }}</title><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="/static/app.css"><script>try{document.documentElement.dataset.theme=localStorage.getItem("theme")||"dark"}catch(e){document.documentElement.dataset.theme="dark"}</script></head>
+<body>
+<div class="layout">
+<aside class="side">
+  <div class="brandmark"><span class="dot"></span><span class="lbl">{{ app_name }}</span></div>
+  <nav>
+    <button data-tab="create" class="active" title="Create"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Create</span></button>
+    <button data-tab="queue" title="Queue"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg><span>Queue</span></button>
+    <button data-tab="autopilot" title="Autopilot"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg><span>Autopilot</span></button>
+    <button data-tab="profiles" title="Profiles & Prompts"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M17 3l4 4-6 6h-4V9z"/></svg><span>Profiles</span></button>
+    <button data-tab="setup" title="Setup"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Setup</span></button>
+  </nav>
+  <div class="side-bottom">
+    <button id="themeBtn" title="Toggle theme"><svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+    <a href="/logout" id="logoutLink" title="Log out"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></a>
+  </div>
+</aside>
+<div class="frame">
+  <header class="topbar">
+    <h1 id="pageTitle">Create</h1>
+    <div class="spacer"></div>
+    <span class="pill" id="apPill">Autopilot off</span>
+    <button class="btn primary" onclick="tab('create')">+ Create post</button>
+  </header>
+<main>
+  <!-- CREATE -->
+  <section id="tab-create">
+    <div class="grid g2">
+      <div class="card">
+        <h2>New post</h2>
+        <div class="field"><label>Profile</label><select id="cProfile"></select></div>
+        <div class="field"><label>Format</label>
+          <div class="seg" id="fmtSeg">
+            <button data-v="carousel" class="on">Carousel</button><button data-v="video">Reel 9:16</button><button data-v="image">Single image</button>
+          </div></div>
+        <div class="field"><label>Topic / angle <span class="muted">(empty: the AI picks a topic using the profile's prompt)</span></label>
+          <input id="cTopic" placeholder="e.g. 5 mistakes people make when…"></div>
+        <div class="grid g3">
+          <div class="field" id="optSlides"><label>Slides</label><input id="cSlides" type="number" min="3" max="10" value="7"></div>
+          <div class="field" id="optStyle"><label>Carousel style</label>
+            <select id="cStyle"><option value="mixed">Photo cover + text</option><option value="photo">Photo every slide</option><option value="text">Text only</option></select></div>
+          <div class="field hide" id="optScenes"><label>Scenes</label><input id="cScenes" type="number" min="3" max="10" value="5"></div>
+          <div class="field hide" id="optVoice"><label>Voiceover</label><select id="cVoice"><option value="1">AI voiceover</option><option value="0">Music / silent</option></select></div>
+          <div class="field"><label>How many</label><input id="cCount" type="number" min="1" max="10" value="1"></div>
+        </div>
+        <div class="field"><label>Post to</label><div class="chips" id="cAccounts"></div></div>
+        <div class="grid g2">
+          <div class="field"><label>When</label>
+            <select id="cMode"><option value="review">Generate, then I review it</option><option value="now">Generate and publish right away</option><option value="at">Generate and schedule for…</option></select></div>
+          <div class="field hide" id="cAtWrap"><label>Schedule time</label><input id="cAt" type="datetime-local"></div>
+        </div>
+        <button class="btn primary" id="cGo">Generate</button>
+      </div>
+      <div class="card"><h2>Recent</h2><div id="recent"></div></div>
+    </div>
+  </section>
+
+  <!-- QUEUE -->
+  <section id="tab-queue" class="hide">
+    <div class="row" style="justify-content:space-between;margin-bottom:12px">
+      <div class="tabs-sub" id="qFilter" style="margin:0">
+        <button data-s="draft" class="on">To review</button><button data-s="scheduled">Scheduled</button>
+        <button data-s="generating,publishing">In progress</button><button data-s="published">Sent</button>
+        <button data-s="failed">Failed</button><button data-s="">All</button>
+      </div>
+      <select id="qProfile" style="width:220px"></select>
+    </div>
+    <div class="posts" id="posts"></div>
+  </section>
+
+  <!-- AUTOPILOT -->
+  <section id="tab-autopilot" class="hide">
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <h2 style="margin:0">Autopilot</h2>
+        <div class="row">
+          <label class="chip"><input type="checkbox" id="apEnabled"> Enabled</label>
+          <label class="chip"><input type="checkbox" id="apAuto"> Auto-publish (skip review)</label>
+          <button class="btn primary" id="apSave">Save</button>
+        </div>
+      </div>
+      <p class="muted">Each slot creates a post for the chosen profile at that time on the chosen days (timezone <b id="tzName"></b>). If no accounts are ticked, the slot uses that profile's channels.</p>
+      <table><thead><tr><th>Profile</th><th>Days</th><th>Time</th><th>Format</th><th>Accounts</th><th>Topic hint</th><th></th></tr></thead><tbody id="slots"></tbody></table>
+      <button class="btn" id="apAdd" style="margin-top:12px">+ Add slot</button>
+    </div>
+  </section>
+
+  <!-- PROFILES -->
+  <section id="tab-profiles" class="hide">
+    <div class="split">
+      <aside class="card">
+        <h3>Profiles</h3>
+        <div id="pList" class="plist"></div>
+        <div class="row" style="margin-top:12px"><button class="btn sm" id="pNew">+ New</button><button class="btn sm" id="pDup">Duplicate</button><button class="btn sm danger" id="pDel">Delete</button></div>
+      </aside>
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:14px">
+          <div class="tabs-sub" id="pSub" style="margin:0">
+            <button data-p="brand" class="on">Brand</button><button data-p="look">Look &amp; sound</button>
+            <button data-p="prompts">Prompts</button><button data-p="channels">Channels</button>
+          </div>
+          <div class="row"><span class="muted" id="pDirty"></span><button class="btn primary" id="pSave">Save profile</button></div>
+        </div>
+
+        <div data-pane="brand">
+          <div class="grid g2">
+            <div class="field"><label>Profile / brand name</label><input data-b="name"></div>
+            <div class="field"><label>Handle</label><input data-b="handle" placeholder="@account"></div>
+          </div>
+          <div class="field"><label>Niche</label><input data-b="niche" placeholder="e.g. Moroccan home decor, skincare, padel…"></div>
+          <div class="field"><label>What it is / sells</label><textarea data-b="description"></textarea></div>
+          <div class="field"><label>Audience</label><input data-b="audience"></div>
+          <div class="grid g2">
+            <div class="field"><label>Tone of voice</label><input data-b="tone"></div>
+            <div class="field"><label>Language</label><input data-b="language" placeholder="English, French, Darija in Latin letters…"></div>
+          </div>
+          <div class="field"><label>Content pillars (one per line)</label><textarea data-b="pillars" data-list="1"></textarea></div>
+          <div class="grid g2">
+            <div class="field"><label>Call to action</label><input data-b="cta"></div>
+            <div class="field"><label>Always-on hashtags</label><input data-b="hashtags" data-list="space"></div>
+          </div>
+        </div>
+
+        <div data-pane="look" class="hide">
+          <div class="grid g3">
+            <div class="field"><label>Background</label><input type="color" data-c="bg"></div>
+            <div class="field"><label>Accent</label><input type="color" data-c="accent"></div>
+            <div class="field"><label>Text</label><input type="color" data-c="text"></div>
+          </div>
+          <div class="field"><label>Font</label><select data-b="font"><option value="montserrat">Montserrat (modern sans)</option><option value="anton">Anton (bold display)</option><option value="dmsans">DM Sans (clean)</option><option value="gelasio">Gelasio (elegant serif)</option></select></div>
+          <div class="field"><label>Image style <span class="muted">(available in prompts as {{ '{{' }}image_style{{ '}}' }})</span></label><textarea data-b="image_style"></textarea></div>
+          <div class="field"><label>Avoid in images</label><input data-b="avoid"></div>
+          <div class="grid g2">
+            <div class="field"><label>Voiceover voice (Edge TTS)</label><input data-b="voice" list="voices">
+              <datalist id="voices"><option>en-US-AndrewNeural</option><option>en-US-AvaNeural</option><option>en-GB-SoniaNeural</option><option>fr-FR-DeniseNeural</option><option>fr-FR-HenriNeural</option><option>ar-MA-JamalNeural</option><option>ar-MA-MounaNeural</option><option>es-ES-ElviraNeural</option><option>nl-NL-ColetteNeural</option></datalist></div>
+            <div class="field"><label>&nbsp;</label><label class="row"><input type="checkbox" data-b="music"> Background music in reels</label></div>
+          </div>
+        </div>
+
+        <div data-pane="prompts" class="hide">
+          <div class="prompt-grid">
+            <div>
+              <div class="tabs-sub" id="prSel"></div>
+              <div class="row" style="justify-content:space-between"><label id="prLabel" style="margin:0"></label>
+                <span><span class="pill" id="prMod"></span> <button class="btn sm" id="prReset">Reset to default</button></span></div>
+              <textarea id="prText" class="mono" rows="16"></textarea>
+              <p class="muted" id="prHelp"></p>
+              <details><summary class="muted">Output JSON format (added automatically, read-only)</summary><pre id="prSchema"></pre></details>
+            </div>
+            <div>
+              <h3>Variables <span class="muted" style="text-transform:none;letter-spacing:0">(click to insert)</span></h3>
+              <div id="prVars" class="vars"></div>
+              <h3 style="margin-top:18px">Test the prompt</h3>
+              <p class="muted" style="margin-top:0">Uses your unsaved edits. Calls the text AI only (no images).</p>
+              <div class="grid g2"><select id="tFmt"><option>carousel</option><option>video</option><option>image</option></select><input id="tTopic" placeholder="topic (optional)"></div>
+              <button class="btn" id="tGo" style="margin-top:10px">Run test</button>
+              <div id="tOut"></div>
+            </div>
+          </div>
+        </div>
+
+        <div data-pane="channels" class="hide">
+          <p class="muted">Pick the Postiz channels this profile posts to by default. Add as many Instagram accounts as you like. Channels are added in Postiz, then synced in <a href="#" onclick="tab('setup');return false">Setup</a>.</p>
+          <div class="chips" id="pAccounts"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SETUP -->
+  <section id="tab-setup" class="hide">
+    <div class="grid g2">
+      <div class="card">
+        <h2>Postiz channels</h2>
+        <p class="muted">Add your Instagram (and TikTok, Facebook…) accounts in Postiz, then sync them here.</p>
+        <div id="allAccounts" class="chips"></div>
+        <button class="btn primary" id="syncAcc" style="margin-top:14px">Sync from Postiz</button>
+        <h2 style="margin-top:26px">Music library</h2>
+        <p class="muted">Royalty-free tracks, picked at random for reels.</p>
+        <div id="musicList" class="chips"></div>
+        <input type="file" id="musicFile" accept="audio/*" style="margin-top:8px">
+      </div>
+      <div class="card"><h2>Status</h2><div id="cfg"></div></div>
+    </div>
+  </section>
+</main>
+</div></div>
+
+<div class="modal" id="modal"><div class="card" id="modalBody"></div></div>
+<div class="toast" id="toast"></div>
+<script src="/static/app.js"></script>
+</body></html>
