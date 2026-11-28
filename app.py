@@ -7,7 +7,7 @@ from functools import wraps
 from flask import Flask, abort, jsonify, redirect, render_template, request, send_from_directory, session, url_for
 from werkzeug.utils import secure_filename
 
-from core import config, db, llm, pipeline, postiz, scheduler
+from core import config, db, llm, maprender, osm, pipeline, postiz, posters, scheduler
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
@@ -84,6 +84,9 @@ def state():
         music=sorted(p.name for p in config.MUSIC_DIR.glob("*") if p.is_file()),
         prompt_defaults=config.DEFAULT_PROMPTS,
         prompt_vars=config.PROMPT_VARS,
+        routes=db.list_routes(),
+        poster_options={"themes": {k: v["name"] for k, v in maprender.THEMES.items()},
+                        "layouts": posters.LAYOUTS, "scenes": posters.SCENES},
         schemas=config.SCHEMAS,
         config={
             "app_name": config.APP_NAME, "llm": bool(config.LLM_API_KEY), "llm_model": config.LLM_MODEL,
@@ -164,6 +167,82 @@ def test_prompt(pid):
                                             prompts=d.get("prompts"), opts=d.get("options")))
     except (llm.LLMError, ValueError) as e:
         return jsonify(error=str(e)), 400
+
+
+# ---------------------------------------------------------------- routes library (marathons, trails)
+def _save_route(name, pts, kind, date, time_, source):
+    try:
+        pts = osm.add_elevation(pts)
+    except Exception:  # noqa: BLE001
+        pass
+    dist, gain = osm.route_stats(pts)
+    if kind == "marathon" and 40 < dist < 44.5:
+        dist = 42.195
+    rid = db.add_route(name=name, kind=kind, date=date, time=time_, city="", points=pts, distance_km=dist,
+                       gain_m=gain, source=source)
+    return jsonify(route={k: v for k, v in db.get_route(rid).items() if k != "points"})
+
+
+@app.get("/api/routes")
+@login_required
+def routes():
+    return jsonify(routes=db.list_routes())
+
+
+@app.post("/api/routes")
+@login_required
+def upload_route():
+    f = request.files.get("file")
+    if not f:
+        return jsonify(error="Choose a .gpx file"), 400
+    try:
+        pts = osm.parse_gpx(f.read().decode("utf-8", "ignore"))
+    except Exception as e:  # noqa: BLE001
+        return jsonify(error=f"Could not read GPX: {e}"), 400
+    if len(pts) > 5000:
+        step = len(pts) // 5000 + 1
+        pts = pts[::step] + [pts[-1]]
+    name = request.form.get("name") or (f.filename or "Route").rsplit(".", 1)[0]
+    return _save_route(name, pts, request.form.get("kind", "marathon"), request.form.get("date", ""),
+                       request.form.get("time", ""), "gpx")
+
+
+@app.get("/api/routes/search")
+@login_required
+def search_routes():
+    q = (request.args.get("q") or "").strip()
+    if len(q) < 3:
+        return jsonify(results=[])
+    try:
+        return jsonify(results=osm.search_routes(q))
+    except osm.OSMError as e:
+        return jsonify(error=str(e)), 400
+
+
+@app.post("/api/routes/osm")
+@login_required
+def import_osm_route():
+    d = body()
+    try:
+        name, pts = osm.fetch_relation(int(d["id"]))
+    except (osm.OSMError, KeyError, ValueError) as e:
+        return jsonify(error=str(e)), 400
+    return _save_route(d.get("name") or name, pts, d.get("kind", "trail"), d.get("date", ""), d.get("time", ""),
+                       f"osm:{d['id']}")
+
+
+@app.patch("/api/routes/<int:rid>")
+@login_required
+def edit_route(rid):
+    db.update_route(rid, **body())
+    return jsonify(ok=True)
+
+
+@app.delete("/api/routes/<int:rid>")
+@login_required
+def delete_route(rid):
+    db.delete_route(rid)
+    return jsonify(ok=True)
 
 
 # ---------------------------------------------------------------- autopilot

@@ -4,3 +4,6 @@ requests==2.*
 pillow==11.*
 apscheduler==3.11.*
 edge-tts==7.*
+shapely==2.*
+numpy==2.*
+matplotlib==3.*

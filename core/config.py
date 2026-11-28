@@ -51,7 +51,7 @@ TIKTOK_POSTING_METHOD = env("TIKTOK_POSTING_METHOD", "DIRECT_POST")  # or UPLOAD
 TIKTOK_AI_LABEL = env("TIKTOK_AI_LABEL", "true").lower() == "true"
 
 TTS_VOICE = env("TTS_VOICE", "en-US-AndrewNeural")
-FORMATS = ("image", "carousel", "video")
+FORMATS = ("image", "carousel", "video", "poster")
 
 DEFAULT_BRAND = {
     "name": "Noria",
@@ -70,6 +70,9 @@ DEFAULT_BRAND = {
     "avoid": "text, letters, logos, watermarks",
     "voice": TTS_VOICE,
     "music": True,
+    "places": ["Casablanca", "Rabat", "Marrakech", "Fès", "Tanger", "Agadir", "Essaouira", "Chefchaouen", "Meknès",
+               "Tétouan", "Ouarzazate", "Oujda", "El Jadida", "Asilah", "Dakhla", "Ifrane", "Kénitra", "Safi",
+               "Taghazout", "Mohammedia", "Salé", "Al Hoceïma", "Larache", "Azemmour", "Taroudant"],
 }
 
 # ---------------------------------------------------------------- editable prompts
@@ -94,6 +97,11 @@ PROMPT_VARS = {
     "weekday": "Today's weekday",
     "image_style": "Image style",
     "avoid": "Things to avoid in images",
+    "places": "Cities for map posters (Brand tab)",
+    "routes": "Marathons / trails in the routes library",
+    "themes": "Poster colour themes (ids)",
+    "layouts": "Poster layouts (ids)",
+    "scenes": "Mockup room scenes (ids)",
 }
 
 DEFAULT_PROMPTS = {
@@ -119,6 +127,17 @@ Last slide = CTA. Keep titles short and punchy.""",
 {{topic_line}}
 Scene 1 is the hook (pattern interrupt). Each scene: short on-screen text + 1-2 sentence voiceover.
 Total narration about {{count}}x5 seconds. Last scene = CTA.""",
+    "poster": """Create an Instagram post that showcases one {{name}} map poster.
+Choose ONE subject:
+- a city from: {{places}}
+- or a race / trail route from: {{routes}}
+{{topic_line}}
+Pick the colour theme that fits the subject from: {{themes}}
+(e.g. marrakech_red for Marrakech, ocean / navy_ink / blueprint for coastal cities, sage / emerald for Chefchaouen or Ifrane,
+sandstone / terracotta for desert cities, race_white / race_grey / noir for marathons, topo_cream for mountain trails).
+Pick a layout from: {{layouts}} and a mockup scene from: {{scenes}}. Vary themes, layouts and scenes from post to post.
+The caption speaks to people who love this place or this race (memories, home, the finish line), then invites them to
+create their own poster: {{cta}}. Never invent race dates, finishing times or statistics.""",
     "topic_new": "Choose a fresh, specific, high-engagement topic from the content pillars. Do NOT repeat these recent topics: {{recent_topics}}",
     "topic_given": "Topic / angle requested: {{topic}}",
     "image_suffix": "Style: {{image_style}}. Avoid: {{avoid}}. Vertical composition, high detail, photorealistic.",
@@ -153,5 +172,21 @@ SCHEMAS = {
   "hashtags": ["#tag", "... 5-8 relevant hashtags"]
 }""",
 }
+
+SCHEMAS["poster"] = """{
+  "topic": "short label, e.g. 'Essaouira city map' or 'Marrakech Marathon'",
+  "subject_type": "city or route",
+  "place": "city name exactly as listed (when subject_type is city)",
+  "route": "route name exactly as listed (when subject_type is route)",
+  "title": "title printed on the poster (usually the city or race name)",
+  "theme": "theme id from the list",
+  "layout": "layout id from the list",
+  "scene": "scene id from the list",
+  "tagline": "short line printed on race posters, max 8 words",
+  "cta_title": "headline for the last carousel slide, max 6 words",
+  "reel_texts": ["on-screen text 1, max 7 words", "text 2", "text 3"],
+  "caption": "caption, 2-4 short paragraphs, ends with the CTA, NO hashtags",
+  "hashtags": ["#tag", "... 6-10 relevant hashtags"]
+}"""
 
 DEFAULT_AUTOPILOT = {"enabled": False, "auto_approve": False, "slots": []}

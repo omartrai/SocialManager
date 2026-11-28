@@ -180,7 +180,7 @@ def cta_slide(title, body, brand, idx, total):
     return img
 
 
-def video_overlay(text, brand, first=False, title=None):
+def video_overlay(text, brand, first=False, title=None, text_y=None, handle=True):
     """Transparent 1080x1920 PNG with TikTok-safe captions (keeps clear of bottom/right UI)."""
     w, h = VID_W, VID_H
     img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
@@ -198,12 +198,14 @@ def video_overlay(text, brand, first=False, title=None):
         draw_lines(d, tl, tf, tlh, x0, y, "white", "center", max_w, stroke=7, stroke_fill=(0, 0, 0))
     if text:
         f, lines, lh = fit(d, text, brand["font"], 800, max_w, 330, 70, 44)
-        y = 1150 - (lh * len(lines)) // 2
+        y = (text_y or 1150) - (lh * len(lines)) // 2
         pad = 26
         widest = max(d.textlength(l, font=f) for l in lines)
         box = ((w - widest) / 2 - pad - 30, y - pad, (w + widest) / 2 + pad - 30, y + lh * len(lines) + pad - 6)
         d.rounded_rectangle(box, 24, fill=(0, 0, 0, 120))
         draw_lines(d, lines, f, lh, x0, y, "white", "center", max_w, stroke=4, stroke_fill=(0, 0, 0))
+    if not handle:
+        return img
     hf = font(brand["font"], 30, 600, "body")
     handle = brand.get("handle", "")
     d.text(((w - d.textlength(handle, font=hf)) / 2 - 30, 1480), handle, font=hf, fill=(255, 255, 255, 200),

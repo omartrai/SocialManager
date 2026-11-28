@@ -39,6 +39,11 @@ def init():
                 scheduled_at TEXT, published_at TEXT,
                 external_id TEXT, result TEXT, error TEXT, warnings TEXT DEFAULT '[]'
             );
+            CREATE TABLE IF NOT EXISTS routes (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT, kind TEXT, date TEXT, time TEXT, city TEXT,
+                points TEXT, distance_km REAL, gain_m INTEGER, source TEXT, created_at TEXT
+            );
             CREATE INDEX IF NOT EXISTS idx_posts_status ON posts(status, scheduled_at);
             """
         )
@@ -49,6 +54,73 @@ def init():
             now = utcnow()
             c.execute("INSERT INTO profiles(name,brand,prompts,accounts,created_at,updated_at) VALUES(?,?,?,?,?,?)",
                       (DEFAULT_BRAND["name"], json.dumps(DEFAULT_BRAND), "{}", "[]", now, now))
+        _seed_noria(c)
+
+
+NORIA_BRAND = {
+    "handle": "@noriaprints",
+    "niche": "Personalised map posters: cities, marathons and trails",
+    "description": "Noria (noriaprints.com) designs and prints personalised map posters of Moroccan and world cities, "
+                   "race routes and hiking trails, in many colour themes, framed or unframed.",
+    "audience": "People in Morocco and the diaspora, runners, hikers, couples and anyone decorating their home",
+    "tone": "warm, proud, poetic but concise",
+    "language": "French",
+    "cta": "Crée le tien sur noriaprints.com",
+    "hashtags": ["#noriaprints", "#mapposter", "#maroc", "#morocco", "#walldecor"],
+}
+
+
+def _seed_noria(c):
+    """Fill the empty default 'Noria' profile once with Noria's brand basics."""
+    for r in c.execute("SELECT id, name, brand FROM profiles").fetchall():
+        b = json.loads(r["brand"] or "{}")
+        if (r["name"] or "").lower().startswith("noria") and not b.get("niche"):
+            b.update(NORIA_BRAND)
+            c.execute("UPDATE profiles SET brand=? WHERE id=?", (json.dumps(b), r["id"]))
+
+
+# ---------------------------------------------------------------- routes
+def list_routes(with_points=False):
+    with conn() as c:
+        rows = [dict(r) for r in c.execute("SELECT * FROM routes ORDER BY id DESC").fetchall()]
+    for r in rows:
+        pts = json.loads(r["points"] or "[]")
+        r["n_points"] = len(pts)
+        r["has_elevation"] = any(p[2] is not None for p in pts)
+        if with_points:
+            r["points"] = pts
+        else:
+            r.pop("points", None)
+    return rows
+
+
+def get_route(rid):
+    with conn() as c:
+        r = c.execute("SELECT * FROM routes WHERE id=?", (rid,)).fetchone()
+    if not r:
+        return None
+    r = dict(r)
+    r["points"] = json.loads(r["points"] or "[]")
+    return r
+
+
+def add_route(**f):
+    f["created_at"] = utcnow()
+    f["points"] = json.dumps(f["points"])
+    with conn() as c:
+        return c.execute(f"INSERT INTO routes({','.join(f)}) VALUES({','.join('?' * len(f))})", tuple(f.values())).lastrowid
+
+
+def update_route(rid, **f):
+    f = {k: v for k, v in f.items() if k in ("name", "kind", "date", "time", "city")}
+    if f:
+        with conn() as c:
+            c.execute(f"UPDATE routes SET {','.join(f'{k}=?' for k in f)} WHERE id=?", (*f.values(), rid))
+
+
+def delete_route(rid):
+    with conn() as c:
+        c.execute("DELETE FROM routes WHERE id=?", (rid,))
 
 
 # ---------------------------------------------------------------- settings

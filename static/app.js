@@ -8,6 +8,7 @@ const PROMPT_KEYS = [
   ["carousel", "Carousel", "Instructions for carousels. The slide JSON format is added after it automatically."],
   ["video", "Reel / video", "Instructions for 9:16 reels: hook, scenes, voiceover."],
   ["image", "Single image", "Instructions for single-image posts."],
+  ["poster", "Map poster", "Instructions for map-poster posts: which city or race, theme, layout, mockup and caption."],
   ["topic_new", "Topic: auto", "Becomes {{topic_line}} when you leave the topic empty."],
   ["topic_given", "Topic: given", "Becomes {{topic_line}} when you type a topic."],
   ["image_suffix", "Image style suffix", "Added to every AI image prompt the model writes."],
@@ -60,24 +61,37 @@ async function loadState(keepProfile = true) {
   $("#qProfile").innerHTML = profileOptions($("#qProfile").value, true);
   syncCreateAccounts();
   if (!keepProfile || !profById(curProfile)) curProfile = S.profiles[0]?.id;
-  renderProfiles(); renderAutopilot(); renderSetup();
+  renderProfiles(); renderAutopilot(); renderSetup(); renderPosterOptions(); renderRoutes();
 }
 
 // ---------------------------------------------------------------- create
 function syncCreateAccounts() { const p = profById($("#cProfile").value); accountChips($("#cAccounts"), (p?.accounts || []).map(a => a.id)); }
-$("#cProfile").onchange = syncCreateAccounts;
+$("#cProfile").onchange = () => { syncCreateAccounts(); renderPosterOptions(); };
 $$("#fmtSeg button").forEach(b => b.onclick = () => {
   fmt = b.dataset.v; $$("#fmtSeg button").forEach(x => x.classList.toggle("on", x === b));
   $("#optSlides").classList.toggle("hide", fmt !== "carousel"); $("#optStyle").classList.toggle("hide", fmt !== "carousel");
   $("#optScenes").classList.toggle("hide", fmt !== "video"); $("#optVoice").classList.toggle("hide", fmt !== "video");
+  $("#optPoster").classList.toggle("hide", fmt !== "poster"); $("#optGeneric").classList.toggle("hide", fmt === "poster");
 });
+$("#pzSubject").onchange = () => { const v = $("#pzSubject").value; $("#pzRouteW").classList.toggle("hide", v !== "route"); $("#pzPlaceW").classList.toggle("hide", v === "route"); };
+function renderPosterOptions() {
+  const po = S.poster_options || { themes: {}, layouts: {}, scenes: {} };
+  const opt = (obj, label) => `<option value="auto">AI picks</option>` + Object.entries(obj).map(([k, v]) => `<option value="${esc(k)}">${esc(label ? k : v)}</option>`).join("");
+  $("#pzTheme").innerHTML = opt(po.themes); $("#pzLayout").innerHTML = opt(po.layouts, true); $("#pzScene").innerHTML = opt(po.scenes, true);
+  $("#pzRoute").innerHTML = (S.routes || []).map(r => `<option value="${r.id}">${esc(r.name)} · ${r.distance_km} km</option>`).join("") || `<option value="">No routes yet: add one in Setup</option>`;
+  const p = profById($("#cProfile").value);
+  $("#pzPlaces").innerHTML = ((p?.brand.places) || []).map(x => `<option>${esc(x)}</option>`).join("");
+}
 $("#cMode").onchange = e => { $("#cAtWrap").classList.toggle("hide", e.target.value !== "at"); if (e.target.value === "at" && !$("#cAt").value) $("#cAt").value = localInput(); };
 $("#cGo").onclick = async () => {
   const mode = $("#cMode").value, accounts = chosen($("#cAccounts"));
   if (mode !== "review" && !accounts.length) return toast("Pick at least one account to auto-publish", true);
   const body = {
     profile_id: +$("#cProfile").value, format: fmt, topic: $("#cTopic").value, count: +$("#cCount").value || 1, accounts,
-    options: { slides: +$("#cSlides").value, scenes: +$("#cScenes").value, carousel_style: $("#cStyle").value, voiceover: $("#cVoice").value === "1" },
+    options: fmt === "poster"
+      ? { subject: $("#pzSubject").value, place: $("#pzSubject").value === "route" ? "" : $("#pzPlace").value.trim(), route_id: $("#pzSubject").value === "route" ? $("#pzRoute").value : "",
+          theme: $("#pzTheme").value, layout: $("#pzLayout").value, scene: $("#pzScene").value, output: $("#pzOutput").value, voiceover: false }
+      : { slides: +$("#cSlides").value, scenes: +$("#cScenes").value, carousel_style: $("#cStyle").value, voiceover: $("#cVoice").value === "1" },
     auto_approve: mode !== "review", scheduled_at: mode === "at" ? toIso($("#cAt").value) : null,
   };
   $("#cGo").disabled = true;
@@ -167,7 +181,7 @@ function renderAutopilot() {
     <td><select class="sProf">${profileOptions(s.profile_id || S.profiles[0]?.id)}</select></td>
     <td><div class="days">${DAYS.map((d, k) => `<span class="${(s.days || []).includes(k) ? "on" : ""}" data-k="${k}">${d.slice(0, 2)}</span>`).join("")}</div></td>
     <td><input type="time" class="sTime" value="${esc(s.time || "10:00")}"></td>
-    <td><select class="sFmt">${["carousel", "video", "image"].map(f => `<option ${s.format === f ? "selected" : ""}>${f}</option>`).join("")}</select></td>
+    <td><select class="sFmt">${["carousel", "video", "image", "poster"].map(f => `<option ${s.format === f ? "selected" : ""}>${f}</option>`).join("")}</select></td>
     <td><div class="chips sAcc"></div></td>
     <td><input class="sHint" value="${esc(s.topic_hint || "")}" placeholder="optional"></td>
     <td><button class="btn sm sRun">Run now</button> <button class="btn sm danger sDel">✕</button></td></tr>`).join("")
@@ -288,6 +302,33 @@ document.addEventListener("click", async e => {
   const r = await api("/api/check-llm").catch(er => ({ ok: false, error: er.message }));
   $("#llmRes").innerHTML = `<div class="note ${r.ok ? "ok" : "bad"}">${r.ok ? "✓ OpenRouter accepted the key" : "✕ Rejected"} · ${esc(r.key || "")}<br><small>${esc(r.body || r.error || "")}</small></div>`;
 });
+function renderRoutes() {
+  const list = S.routes || [];
+  $("#routeList").innerHTML = list.length ? `<table><thead><tr><th>Name</th><th>Type</th><th>Distance</th><th>Climb</th><th>Date</th><th>Time</th><th></th></tr></thead><tbody>${list.map(r => `<tr>
+    <td>${esc(r.name)}</td><td>${esc(r.kind)}</td><td>${r.distance_km} km</td><td>${r.has_elevation ? r.gain_m + " m" : "n/a"}</td>
+    <td>${esc(r.date || "")}</td><td>${esc(r.time || "")}</td><td><button class="btn sm danger" data-del="${r.id}">✕</button></td></tr>`).join("")}</tbody></table>`
+    : `<p class="muted">No routes yet.</p>`;
+  $$("#routeList [data-del]").forEach(b => b.onclick = async () => { if (!confirm("Delete this route?")) return; await api("/api/routes/" + b.dataset.del, { method: "DELETE" }); loadState(); });
+}
+$("#rUpload").onclick = async () => {
+  const f = $("#rFile").files[0]; if (!f) return toast("Choose a .gpx file", true);
+  const fd = new FormData(); fd.append("file", f); ["name", "kind", "date", "time"].forEach(k => fd.append(k, $("#r" + k[0].toUpperCase() + k.slice(1)).value));
+  $("#rUpload").disabled = true;
+  try { const r = await api("/api/routes", { method: "POST", body: fd }); toast(`Added ${r.route.name} (${r.route.distance_km} km)`); $("#rFile").value = ""; loadState(); }
+  catch (e) { toast(e.message, true); } finally { $("#rUpload").disabled = false; }
+};
+$("#rSearchGo").onclick = async () => {
+  $("#rResults").innerHTML = `<p class="muted"><span class="spin"></span> Searching OpenStreetMap…</p>`;
+  try {
+    const r = await api("/api/routes/search?q=" + encodeURIComponent($("#rSearch").value));
+    $("#rResults").innerHTML = (r.results || []).map(x => `<div class="row" style="margin-bottom:6px"><span style="flex:1">${esc(x.name)} <span class="muted">(${esc(x.route)})</span></span><button class="btn sm" data-imp="${x.id}" data-name="${esc(x.name)}">Import</button></div>`).join("") || `<p class="muted">Nothing found.</p>`;
+    $$("#rResults [data-imp]").forEach(b => b.onclick = async () => {
+      b.disabled = true; b.textContent = "Importing…";
+      try { const res = await api("/api/routes/osm", { method: "POST", body: { id: b.dataset.imp, name: b.dataset.name, kind: "trail" } }); toast(`Imported ${res.route.name} (${res.route.distance_km} km)`); loadState(); }
+      catch (e) { toast(e.message, true); b.disabled = false; b.textContent = "Import"; }
+    });
+  } catch (e) { $("#rResults").innerHTML = `<div class="note bad">${esc(e.message)}</div>`; }
+};
 $("#syncAcc").onclick = async () => { try { const r = await api("/api/accounts"); toast(`${r.accounts.length} channel(s) synced`); loadState(); } catch (e) { toast(e.message, true); } };
 $("#musicFile").onchange = async e => {
   const f = e.target.files[0]; if (!f) return; const fd = new FormData(); fd.append("file", f);

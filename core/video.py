@@ -62,7 +62,8 @@ def build(scenes, brand, out_path, voiceover=True, music_path=None, title=None):
             bg = tmp / f"bg{i}.jpg"
             sc["image"].save(bg, quality=92)
             ov = tmp / f"ov{i}.png"
-            render.video_overlay(sc.get("text", ""), brand, first=(i == 0), title=title).save(ov)
+            render.video_overlay(sc.get("text", ""), brand, first=(i == 0), title=title, text_y=sc.get("text_y"),
+                                 handle=not sc.get("no_handle")).save(ov)
             audio = None
             words = len((sc.get("text") or "").split())
             dur = min(max(1.8 + words * 0.38, 2.6), 5.0)

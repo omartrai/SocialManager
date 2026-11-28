@@ -12,7 +12,8 @@ from . import config, db, images, llm, postiz, render, video
 
 log = logging.getLogger("studio")
 executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="gen")
-REQUIRED = {"image": ("hook", "caption"), "carousel": ("slides", "caption"), "video": ("scenes", "caption")}
+REQUIRED = {"image": ("hook", "caption"), "carousel": ("slides", "caption"), "video": ("scenes", "caption"),
+            "poster": ("caption",)}
 
 
 # ---------------------------------------------------------------- prompt templating
@@ -32,23 +33,33 @@ def prompt_vars(profile, fmt, topic, count):
         "weekday": now.strftime("%A"), "image_style": b.get("image_style", ""), "avoid": b.get("avoid", ""),
         "recent_topics": json.dumps(db.recent_topics(profile["id"]), ensure_ascii=False),
     }
+    from . import maprender, posters
+
+    v["places"] = ", ".join(b.get("places") or [])
+    routes = db.list_routes()
+    v["routes"] = "; ".join(f"{r['name']} ({r['kind']})" for r in routes) or "(none yet - choose a city)"
+    v["themes"] = ", ".join(maprender.THEMES)
+    v["layouts"] = ", ".join(posters.LAYOUTS)
+    v["scenes"] = ", ".join(posters.SCENES)
     pr = profile["prompts_effective"]
     v["topic_line"] = fill(pr["topic_given"] if topic else pr["topic_new"], v)
     return v
 
 
-def build_messages(profile, fmt, topic, count, prompts=None):
+def build_messages(profile, fmt, topic, count, prompts=None, extra=""):
     pr = {**profile["prompts_effective"], **{k: x for k, x in (prompts or {}).items() if x and x.strip()}}
     prof = {**profile, "prompts_effective": pr}
     v = prompt_vars(prof, fmt, topic, count)
     system = fill(pr["system"], v)
-    user = fill(pr[fmt], v) + f"\n\nReturn ONLY this JSON (keep the keys exactly):\n{config.SCHEMAS[fmt]}"
+    user = fill(pr[fmt], v) + (f"\n\n{extra}" if extra else "") + f"\n\nReturn ONLY this JSON (keep the keys exactly):\n{config.SCHEMAS[fmt]}"
     return [{"role": "system", "content": system}, {"role": "user", "content": user}], pr, v
 
 
 def _count(fmt, opts):
-    n = int(opts.get("slides") or 7) if fmt == "carousel" else int(opts.get("scenes") or 5) if fmt == "video" else 1
-    return max(1, min(n, 10)) if fmt == "image" else max(3, min(n, 10))
+    if fmt in ("image", "poster"):
+        return 1
+    n = int(opts.get("slides") or 7) if fmt == "carousel" else int(opts.get("scenes") or 5)
+    return max(3, min(n, 10))
 
 
 def test_prompt(profile, fmt, topic="", prompts=None, opts=None):
@@ -116,7 +127,7 @@ def _generate(pid):
     fmt, opts = p["format"], p["options"] or {}
     n = _count(fmt, opts)
     topic = (opts.get("topic_hint") or p["topic"] or "").strip()
-    msgs, pr, v = build_messages(prof, fmt, topic, n)
+    msgs, pr, v = build_messages(prof, fmt, topic, n, extra=_poster_constraints(opts) if fmt == "poster" else "")
     content = llm.chat_json(msgs, required_keys=REQUIRED[fmt])
     suffix = fill(pr["image_suffix"], v)
 
@@ -159,6 +170,10 @@ def _generate(pid):
             alts.append(f"{s.get('title', '')}. {s.get('body', '')}")
         content["slides"] = slides
 
+    elif fmt == "poster":
+        media, alts, pw = _make_poster_media(prof, content, opts, out_dir)
+        warnings += pw
+
     else:
         scenes = [s for s in content["scenes"] if isinstance(s, dict)][:10]
         if not scenes:
@@ -191,6 +206,106 @@ def _generate(pid):
     db.update_post(pid, status=status, content=content, caption=caption, media=media,
                    topic=(content.get("topic") or topic or "")[:120], warnings=warnings, scheduled_at=sched, error=None)
     log.info("post %s generated (%s)", pid, status)
+
+
+# ---------------------------------------------------------------- map posters
+def _poster_constraints(opts):
+    rules = []
+    if opts.get("subject") == "city" or opts.get("place"):
+        rules.append("subject_type must be city" + (f" and place must be {opts['place']}" if opts.get("place") else ""))
+    if opts.get("subject") == "route" or opts.get("route_id"):
+        r = db.get_route(int(opts["route_id"])) if opts.get("route_id") else None
+        rules.append("subject_type must be route" + (f" and route must be {r['name']}" if r else ""))
+    for k in ("theme", "layout", "scene"):
+        if opts.get(k) and opts[k] != "auto":
+            rules.append(f"{k} must be {opts[k]}")
+    return ("Constraints: " + "; ".join(rules) + ".") if rules else ""
+
+
+def _pick_route(content, opts):
+    routes = db.list_routes()
+    if opts.get("route_id"):
+        return db.get_route(int(opts["route_id"]))
+    want = (content.get("route") or "").strip().lower()
+    for r in routes:
+        if want and (r["name"].lower() == want or want in r["name"].lower() or r["name"].lower() in want):
+            return db.get_route(r["id"])
+    return db.get_route(routes[0]["id"]) if routes else None
+
+
+def _make_poster_media(prof, content, opts, out_dir):
+    import random as _r
+
+    from . import maprender, osm, posters
+
+    b = prof["brand"]
+    warnings = []
+    kind = (opts.get("subject") if opts.get("subject") in ("city", "route") else None) or \
+        ("route" if str(content.get("subject_type", "")).lower().startswith("route") else "city")
+    route = _pick_route(content, opts) if kind == "route" else None
+    if kind == "route" and not route:
+        warnings.append("No route in the library yet, so this is a city poster. Add marathons/trails in Setup.")
+        kind = "city"
+    if kind == "route":
+        lat = sum(p[0] for p in route["points"]) / len(route["points"])
+        lon = sum(p[1] for p in route["points"]) / len(route["points"])
+        subject = {"kind": "route", "lat": lat, "lon": lon, "country": "Morocco",
+                   "title": route["name"],
+                   "tagline": content.get("tagline"), "signature": b["name"],
+                   "route": {"name": route["name"], "points": route["points"], "distance_km": route["distance_km"],
+                             "gain_m": route["gain_m"], "time": route.get("time") or "", "date": route.get("date") or ""}}
+        content["topic"] = content.get("topic") or route["name"]
+    else:
+        place = osm.find_place(opts.get("place") or content.get("place") or _r.choice(b.get("places") or ["Casablanca"]))
+        subject = {"kind": "city", **place, "title": place["name"], "signature": b["name"]}
+        content["topic"] = content.get("topic") or f"{place['name']} map"
+
+    th = opts.get("theme") if opts.get("theme") not in (None, "", "auto") else content.get("theme")
+    if th not in maprender.THEMES:
+        th = _r.choice(["carrara", "sage", "ocean", "navy_ink", "sandstone", "terracotta", "midnight_blue", "noir"] if kind == "city"
+                       else ["race_white", "race_grey", "topo_cream", "race_stone"])
+    lay = opts.get("layout") if opts.get("layout") not in (None, "", "auto") else content.get("layout")
+    allowed = posters.ROUTE_LAYOUTS if kind == "route" else posters.CITY_LAYOUTS
+    if lay not in allowed:
+        lay = _r.choice(allowed)
+    scene = opts.get("scene") if opts.get("scene") not in (None, "", "auto") else content.get("scene")
+    if scene not in posters.SCENES:
+        scene = _r.choice(list(posters.SCENES))
+
+    src = posters.MapSource(subject)
+    poster, lay = posters.make_poster(src, subject, th, lay, family=b.get("font") or "montserrat")
+    poster.save(out_dir / "poster.png", optimize=True)
+    content.update(theme=th, layout=lay, scene=scene, subject_type=kind)
+    output = opts.get("output") or "carousel"
+    title = subject["title"]
+    alts = []
+
+    if output == "reel":
+        sc = [
+            {"image": posters.mockup(poster, scene, size=(1080, 1920), poster_h_frac=0.5)},
+            {"image": posters.flat(poster, size=(1080, 1920))},
+            {"image": posters.detail(poster, size=(1080, 1920), zoom=0.36)},
+        ]
+        texts = [t for t in (content.get("reel_texts") or []) if isinstance(t, str)] + ["", "", ""]
+        for s_, t in zip(sc, texts):
+            s_["text"], s_["narration"], s_["text_y"], s_["no_handle"] = t, t, 300, True
+        music = video.pick_music(config.MUSIC_DIR) if b.get("music") else None
+        _, vw = video.build(sc, b, out_dir / "video.mp4", voiceover=bool(opts.get("voiceover")), music_path=music, title=None)
+        warnings += vw
+        sc[0]["image"].save(out_dir / "cover.jpg", quality=90)
+        return ["video.mp4"], [], warnings
+
+    mock = posters.mockup(poster, scene)
+    mock.save(out_dir / "01.jpg", quality=93)
+    media, alts = ["01.jpg"], [f"{title} map poster by {b['name']}, framed on a wall"]
+    if output == "carousel":
+        posters.flat(poster).save(out_dir / "02.jpg", quality=93)
+        posters.detail(poster).save(out_dir / "03.jpg", quality=93)
+        render.cta_slide(content.get("cta_title") or "Your place. Your poster.", b.get("cta", ""), b, 4, 4) \
+            .save(out_dir / "04.jpg", quality=93)
+        media += ["02.jpg", "03.jpg", "04.jpg"]
+        alts += [f"{title} poster", f"{title} map detail", b.get("cta", "")]
+    return media, alts, warnings
 
 
 # ---------------------------------------------------------------- publishing

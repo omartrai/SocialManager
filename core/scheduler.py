@@ -25,7 +25,8 @@ def run_slot(idx, slot, ap, force=False):
     return pipeline.create(
         prof["id"], slot.get("format", "carousel"), topic="", accounts=accounts,
         options={"topic_hint": slot.get("topic_hint", ""), "carousel_style": slot.get("carousel_style", "mixed"),
-                 "voiceover": slot.get("voiceover", True), "slot": idx},
+                 "voiceover": slot.get("voiceover", True), "slot": idx,
+                 "output": slot.get("output", "carousel")},
         source="autopilot",
         auto_approve=(not force) and bool(ap.get("auto_approve")),  # "Run now" always lands in review
     )
