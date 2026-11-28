@@ -277,11 +277,17 @@ function renderSetup() {
   $$("#musicList a").forEach(a => a.onclick = async e => { e.preventDefault(); await api("/api/music/" + encodeURIComponent(a.dataset.m), { method: "DELETE" }); loadState(); });
   const c = S.config, row = (ok, t, hint) => `<div class="note ${ok ? "ok" : "bad"}">${ok ? "✓" : "✕"} ${t}${!ok && hint ? `<br><small>${hint}</small>` : ""}</div>`;
   $("#cfg").innerHTML = row(c.postiz, `Postiz API · <code>${esc(c.postiz_url)}</code>`, "Set POSTIZ_API_KEY and POSTIZ_BASE_URL (Postiz: Settings, then Public API)")
-    + row(c.llm, `Text AI · <code>${esc(c.llm_model)}</code>`, "Set OPENROUTER_API_KEY (or LLM_API_KEY)")
+    + row(c.llm, `Text AI · <code>${esc(c.llm_model)}</code> · key <code>${esc(c.llm_key)}</code> <button class="btn sm" id="chkLlm">Check key</button>`, "Set OPENROUTER_API_KEY (or LLM_API_KEY)")
     + row(c.image_provider !== "none", `Image AI · ${esc(c.image_provider)}`, "IMAGE_PROVIDER=none uses brand gradients only")
     + row(c.password, "Password protection", "Set APP_PASSWORD. Until you do, anyone with the URL can use the app.")
-    + `<p class="muted">Timezone: ${esc(c.timezone)} · ${S.profiles.length} profile(s) · ${S.accounts.length} channel(s)</p>`;
+    + `<div id="llmRes"></div><p class="muted">Timezone: ${esc(c.timezone)} · ${S.profiles.length} profile(s) · ${S.accounts.length} channel(s)</p>`;
 }
+document.addEventListener("click", async e => {
+  if (e.target.id !== "chkLlm") return;
+  $("#llmRes").innerHTML = `<p class="muted"><span class="spin"></span> Checking…</p>`;
+  const r = await api("/api/check-llm").catch(er => ({ ok: false, error: er.message }));
+  $("#llmRes").innerHTML = `<div class="note ${r.ok ? "ok" : "bad"}">${r.ok ? "✓ OpenRouter accepted the key" : "✕ Rejected"} · ${esc(r.key || "")}<br><small>${esc(r.body || r.error || "")}</small></div>`;
+});
 $("#syncAcc").onclick = async () => { try { const r = await api("/api/accounts"); toast(`${r.accounts.length} channel(s) synced`); loadState(); } catch (e) { toast(e.message, true); } };
 $("#musicFile").onchange = async e => {
   const f = e.target.files[0]; if (!f) return; const fd = new FormData(); fd.append("file", f);

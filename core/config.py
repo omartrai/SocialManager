@@ -13,8 +13,14 @@ for d in (DATA_DIR, MEDIA_DIR, MUSIC_DIR):
 
 
 def env(key, default=""):
-    v = os.getenv(key)
-    return v.strip() if v and v.strip() else default
+    v = (os.getenv(key) or "").strip().strip('"').strip("'").strip()
+    if v.lower().startswith("bearer "):
+        v = v[7:].strip()
+    return v or default
+
+
+def mask(v):
+    return f"{v[:9]}…{v[-4:]} ({len(v)} chars)" if v else "not set"
 
 
 APP_NAME = env("APP_NAME", "Social Manager")

@@ -87,10 +87,23 @@ def state():
         schemas=config.SCHEMAS,
         config={
             "app_name": config.APP_NAME, "llm": bool(config.LLM_API_KEY), "llm_model": config.LLM_MODEL,
+            "llm_key": config.mask(config.LLM_API_KEY), "postiz_key": config.mask(config.POSTIZ_API_KEY),
             "image_provider": config.IMAGE_PROVIDER, "postiz": bool(config.POSTIZ_API_KEY),
             "postiz_url": config.POSTIZ_BASE_URL, "timezone": config.TIMEZONE, "password": bool(config.APP_PASSWORD),
         },
     )
+
+
+@app.get("/api/check-llm")
+@login_required
+def check_llm():
+    """Verifies the text-AI key without generating anything (OpenRouter: GET /key)."""
+    import requests
+    try:
+        r = requests.get(f"{config.LLM_BASE_URL}/key", headers={"Authorization": f"Bearer {config.LLM_API_KEY}"}, timeout=20)
+        return jsonify(ok=r.status_code == 200, status=r.status_code, key=config.mask(config.LLM_API_KEY), body=r.text[:300])
+    except Exception as e:  # noqa: BLE001
+        return jsonify(ok=False, error=str(e), key=config.mask(config.LLM_API_KEY))
 
 
 @app.get("/api/accounts")
