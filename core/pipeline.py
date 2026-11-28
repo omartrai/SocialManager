@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from . import config, db, images, llm, postiz, render, video
+from . import config, db, images, llm, postiz, quality, render, video
 
 log = logging.getLogger("studio")
 executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="gen")
@@ -76,6 +76,16 @@ def test_prompt(profile, fmt, topic="", prompts=None, opts=None):
     return {"messages": msgs, "output": out}
 
 
+def _rewrite_caption(body, problems, b):
+    out = llm.chat([
+        {"role": "system", "content": "You edit Instagram captions. Reply with the caption text only."},
+        {"role": "user", "content": f"Rewrite this caption in {b.get('language', 'English')} for {b['name']}, keeping its "
+                                    f"meaning, facts and call to action ({b.get('cta', '')}).\nFix these problems:\n{problems}"
+                                    f"\n\n{quality.CAPTION_RULES}\nDo NOT add hashtags.\n\nCaption:\n{body}"},
+    ], temperature=0.5, max_tokens=900)
+    return out.strip().strip('"').strip()
+
+
 def _hashtags(b, tags):
     out, seen = [], set()
     for t in list(tags or []) + list(b.get("hashtags") or []):
@@ -129,8 +139,22 @@ def _generate(pid):
     n = _count(fmt, opts)
     topic = (opts.get("topic_hint") or p["topic"] or "").strip()
     extra = _poster_constraints(opts, b) if fmt == "poster" else _product_constraints(opts, b) if fmt == "product" else ""
+    wants_reel = fmt == "video" or opts.get("output") == "reel"
+    if wants_reel:
+        extra = (extra + "\n\n" if extra else "") + quality.hook_instruction()
     msgs, pr, v = build_messages(prof, fmt, topic, n, extra=extra)
     content = llm.chat_json(msgs, required_keys=REQUIRED[fmt])
+    if wants_reel:
+        best, scored = quality.best_hook(content.get("hooks"), b.get("language"))
+        content["hook_scores"] = scored
+        if best:
+            if fmt == "video":
+                content["title"] = best["on_screen"]
+                if content.get("scenes") and isinstance(content["scenes"][0], dict):
+                    content["scenes"][0]["narration"] = best["spoken"]
+            else:
+                rt = [t for t in (content.get("reel_texts") or []) if isinstance(t, str)]
+                content["reel_texts"] = [best["on_screen"]] + rt[1:]
     suffix = fill(pr["image_suffix"], v)
 
     out_dir = config.MEDIA_DIR / f"post_{pid}"
@@ -200,10 +224,13 @@ def _generate(pid):
 
     if fails["n"]:
         warnings.insert(0, f"{fails['n']} image(s) fell back to a brand gradient. {fails['last'][:220]}")
-    tags = _hashtags(b, content.get("hashtags"))
-    caption = (content.get("caption") or "").strip()
-    if tags:
-        caption = f"{caption}\n\n{' '.join(tags)}"
+    caption, check = quality.finalize_caption(
+        (content.get("caption") or "").strip(), content.get("hashtags"), b,
+        rewrite=lambda body, problems: _rewrite_caption(body, problems, b))
+    content["caption_check"] = check
+    if check["verdict"] == "FIX":
+        warnings.append("Caption check still fails after a rewrite: " +
+                        "; ".join(c["detail"] for c in check["checks"] if c["status"] == "FAIL"))
     content["alts"] = alts
 
     status, sched = "draft", p.get("scheduled_at")

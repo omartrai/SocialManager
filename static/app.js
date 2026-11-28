@@ -151,7 +151,7 @@ async function openPost(id) {
     ${p.status === "generating" ? `<div class="empty"><span class="spin"></span> Generating… this takes 30 to 120 s</div>` : ""}
     <div class="viewer">${media}</div>
     ${p.media?.length ? `<div class="grid g2" style="margin-top:16px">
-      <div class="field"><label>Caption</label><textarea id="mCap" rows="10" ${editable ? "" : "disabled"}>${esc(p.caption)}</textarea></div>
+      <div><div class="field"><label>Caption</label><textarea id="mCap" rows="10" ${editable ? "" : "disabled"}>${esc(p.caption)}</textarea></div>${captionCheck(p.content?.caption_check, p.content?.hook_scores)}</div>
       <div>
         <div class="field"><label>Post to</label><div class="chips" id="mAcc"></div></div>
         <div class="field"><label>Publish time</label><input type="datetime-local" id="mAt" value="${localInput(p.scheduled_at)}" ${editable ? "" : "disabled"}></div>
@@ -175,6 +175,15 @@ async function openPost(id) {
   act("#mUnsched", async () => { await api(`/api/posts/${p.id}/unschedule`, { method: "POST" }); toast("Moved back to review"); close(); });
   act("#mRegen", async () => { if ($("#mCap")) await save(); await api(`/api/posts/${p.id}/regenerate`, { method: "POST" }); toast("Regenerating…"); close(); });
   act("#mDel", async () => { if (!confirm("Delete this post?")) return; await api("/api/posts/" + p.id, { method: "DELETE" }); toast("Deleted"); close(); });
+}
+function captionCheck(c, hooks) {
+  if (!c) return "";
+  const cls = { READY: "ok", REVIEW: "", FIX: "bad" }[c.verdict] ?? "";
+  const items = c.checks.filter(x => x.status !== "PASS").map(x => `<li><b>${esc(x.check)}</b>: ${esc(x.detail)}</li>`).join("");
+  const hk = (hooks || []).map(h => `<li>${h.score} · ${esc(h.on_screen)}</li>`).join("");
+  return `<details class="note ${cls}" style="margin-top:4px"><summary>Caption check: <b>${esc(c.verdict)}</b> · ${c.characters} chars · ${c.hashtags} hashtags${c.rewritten ? " · auto-rewritten" : ""}${c.humanized ? ` · ${c.humanized} AI artefacts removed` : ""}</summary>
+    <div style="margin-top:8px"><small>What the feed shows before “… more”:</small><pre>${esc(c.visible)}</pre>${items ? `<ul>${items}</ul>` : ""}
+    ${hk ? `<small>Reel hook candidates (best first):</small><ul>${hk}</ul>` : ""}</div></details>`;
 }
 $("#modal").onclick = e => { if (e.target.id === "modal") { $("#modal").classList.remove("open"); refresh(); } };
 

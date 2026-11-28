@@ -119,13 +119,21 @@ Audience: {{audience}}
 Tone of voice: {{tone}}
 Content pillars: {{pillars}}
 Call to action: {{cta}}
-Write ALL text in: {{language}}""",
+Write ALL text in: {{language}}
+
+Instagram caption rules (2026):
+- The first line is the hook and must land within 125 characters: concrete (a place, a name, a number, a date),
+  no greeting, never starts with a hashtag, a mention or an emoji.
+- Then 2-5 short paragraphs separated by a blank line. Plain, human, specific. No em dashes, no clichés.
+- Exactly ONE call to action.
+- Weave in 2-3 search phrases people would actually type, as normal words.
+- Hashtags: at most 5 specific topic tags (never #viral, #fyp, #explore). Only in the "hashtags" field.""",
     "image": """Create a single-image Instagram post.
 {{topic_line}}
 The hook must stop the scroll in under 2 seconds. The caption tells a mini story or gives one concrete takeaway, then ends with the CTA.""",
     "carousel": """Create a {{count}}-slide Instagram carousel.
 {{topic_line}}
-Slide 1 = a bold hook promising a clear payoff. Slides 2 to {{count}}-1 = one concrete, actionable point each (no filler).
+Slide 1 = the cover: a bold hook of 6 words max promising a clear payoff. Slide 2 = why it matters (the stake). Slides 2 to {{count}}-1 = one concrete, actionable point each (no filler).
 Last slide = CTA. Keep titles short and punchy.""",
     "video": """Create a {{count}}-scene vertical short video (Reels / TikTok).
 {{topic_line}}
@@ -167,7 +175,7 @@ SCHEMAS = {
   "subtext": "supporting line, max 16 words",
   "image_prompt": "detailed English prompt for a photo that fits the post, NO text in image",
   "caption": "caption, line breaks allowed, ends with the CTA, NO hashtags",
-  "hashtags": ["#tag", "... 6-10 relevant hashtags"]
+  "hashtags": ["#tag", "... 3-5 specific topic hashtags, no generic ones"]
 }""",
     "carousel": """{
   "topic": "short topic label (3-6 words)",
@@ -177,7 +185,7 @@ SCHEMAS = {
     {"title": "closing CTA headline, max 7 words", "body": "max 18 words", "image_prompt": ""}
   ],
   "caption": "caption, ends with the CTA, NO hashtags",
-  "hashtags": ["#tag", "... 6-10 relevant hashtags"]
+  "hashtags": ["#tag", "... 3-5 specific topic hashtags, no generic ones"]
 }""",
     "video": """{
   "topic": "short topic label (3-6 words)",
@@ -186,7 +194,7 @@ SCHEMAS = {
     {"text": "on-screen caption, max 9 words", "narration": "voiceover, 1-2 short sentences", "image_prompt": "English vertical photo prompt, NO text"}
   ],
   "caption": "short punchy caption, ends with the CTA, NO hashtags",
-  "hashtags": ["#tag", "... 5-8 relevant hashtags"]
+  "hashtags": ["#tag", "... 3-5 specific topic hashtags, no generic ones"]
 }""",
 }
 
@@ -203,7 +211,7 @@ SCHEMAS["poster"] = """{
   "cta_title": "headline for the last carousel slide, max 6 words",
   "reel_texts": ["on-screen text 1, max 7 words", "text 2", "text 3"],
   "caption": "caption, 2-4 short paragraphs, ends with the CTA, NO hashtags",
-  "hashtags": ["#tag", "... 6-10 relevant hashtags"]
+  "hashtags": ["#tag", "... 3-5 specific topic hashtags, no generic ones"]
 }"""
 
 SCHEMAS["product"] = """{
@@ -218,7 +226,7 @@ SCHEMAS["product"] = """{
   "cta_title": "headline for the last carousel slide, max 6 words",
   "reel_texts": ["on-screen text 1, max 7 words", "text 2", "text 3"],
   "caption": "caption, 2-4 short paragraphs, ends with the CTA, NO hashtags",
-  "hashtags": ["#tag", "... 6-10 relevant hashtags"]
+  "hashtags": ["#tag", "... 3-5 specific topic hashtags, no generic ones"]
 }"""
 
 DEFAULT_AUTOPILOT = {"enabled": False, "auto_approve": False, "slots": []}

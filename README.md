@@ -36,3 +36,11 @@ Keep **1 replica** (the scheduler runs in-process).
 - "Sent" means accepted by Postiz. The Postiz calendar shows per-account success.
 - Free stack: `openrouter/free` + Pollinations + Edge TTS. For better quality, use `LLM_MODEL=google/gemini-2.5-flash` and `IMAGE_PROVIDER=fal`.
 - Upgrading from the previous version: the database file is now `studio.db`. Old posts are not migrated.
+
+## Caption & hook quality gate
+
+Every caption goes through `core/quality.py`, built on tools vendored unmodified from
+[instagram-agent-skill](https://github.com/Jakeschincariol/instagram-agent-skill) (MIT, `core/igkit/LICENSE`):
+humanizer (invisible characters, em dashes, AI clichés in English), hashtag cap of 5 (Instagram's limit since
+18 Dec 2025, generic tags removed), the 125-character feed-window linter, and one automatic LLM rewrite when a
+check fails. Reels get 3 hook candidates from its 26 formulas; the best-scoring one becomes the on-screen hook.
