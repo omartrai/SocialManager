@@ -70,6 +70,7 @@ DEFAULT_BRAND = {
     "avoid": "text, letters, logos, watermarks",
     "voice": TTS_VOICE,
     "music": True,
+    "default_format": "poster",
     "places": ["Casablanca", "Rabat", "Marrakech", "Fès", "Tanger", "Agadir", "Essaouira", "Chefchaouen", "Meknès",
                "Tétouan", "Ouarzazate", "Oujda", "El Jadida", "Asilah", "Dakhla", "Ifrane", "Kénitra", "Safi",
                "Taghazout", "Mohammedia", "Salé", "Al Hoceïma", "Larache", "Azemmour", "Taroudant"],

@@ -14,7 +14,7 @@ const PROMPT_KEYS = [
   ["image_suffix", "Image style suffix", "Added to every AI image prompt the model writes."],
 ];
 let S = { profiles: [], autopilot: { slots: [] }, accounts: [], config: {}, music: [], prompt_defaults: {}, prompt_vars: {}, schemas: {} };
-let fmt = "carousel", qStatus = "draft", poll = null, curProfile = null, draft = null, prKey = "system";
+let fmt = "poster", qStatus = "draft", poll = null, curProfile = null, draft = null, prKey = "system";
 
 async function api(path, opts = {}) {
   const isForm = opts.body instanceof FormData;
@@ -62,11 +62,13 @@ async function loadState(keepProfile = true) {
   syncCreateAccounts();
   if (!keepProfile || !profById(curProfile)) curProfile = S.profiles[0]?.id;
   renderProfiles(); renderAutopilot(); renderSetup(); renderPosterOptions(); renderRoutes();
+  if (!window._fmtInit) { window._fmtInit = true; selectFormat(profById($("#cProfile").value)?.brand.default_format || "poster"); }
 }
 
 // ---------------------------------------------------------------- create
 function syncCreateAccounts() { const p = profById($("#cProfile").value); accountChips($("#cAccounts"), (p?.accounts || []).map(a => a.id)); }
-$("#cProfile").onchange = () => { syncCreateAccounts(); renderPosterOptions(); };
+$("#cProfile").onchange = () => { syncCreateAccounts(); renderPosterOptions(); selectFormat(profById($("#cProfile").value)?.brand.default_format || "poster"); };
+function selectFormat(v) { const b = $(`#fmtSeg button[data-v="${v}"]`); if (b) b.onclick(); }
 $$("#fmtSeg button").forEach(b => b.onclick = () => {
   fmt = b.dataset.v; $$("#fmtSeg button").forEach(x => x.classList.toggle("on", x === b));
   $("#optSlides").classList.toggle("hide", fmt !== "carousel"); $("#optStyle").classList.toggle("hide", fmt !== "carousel");
@@ -205,7 +207,7 @@ async function saveAp(silent) {
   await api("/api/autopilot", { method: "PUT", body: S.autopilot }); if (!silent) { toast("Autopilot saved"); loadState(); }
 }
 $("#apSave").onclick = () => saveAp().catch(e => toast(e.message, true));
-$("#apAdd").onclick = () => { collectSlots(); S.autopilot.slots.push({ profile_id: S.profiles[0]?.id, days: [0, 1, 2, 3, 4], time: "12:00", format: "carousel", accounts: [], topic_hint: "" }); renderAutopilot(); };
+$("#apAdd").onclick = () => { collectSlots(); S.autopilot.slots.push({ profile_id: S.profiles[0]?.id, days: [0, 1, 2, 3, 4], time: "12:00", format: S.profiles[0]?.brand.default_format || "poster", accounts: [], topic_hint: "" }); renderAutopilot(); };
 
 // ---------------------------------------------------------------- profiles
 function renderProfiles() {
