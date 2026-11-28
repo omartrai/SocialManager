@@ -61,7 +61,7 @@ def init():
     with conn() as c:
         _seed_noria(c)
         _seed_products(c)
-        _apply_noria_look(c)
+        _revert_noria_look(c)
 
 
 NORIA_BRAND = {
@@ -92,7 +92,22 @@ NORIA_LOOK = {  # from noriaprints.com (store CSS): sage hero, deep green ink/bu
 }
 
 
-def _apply_noria_look(c):
+PREVIOUS_LOOK = {"colors": {"bg": "#10202E", "accent": "#E8B04B", "text": "#FFFFFF"}, "font": "montserrat"}
+
+
+def _revert_noria_look(c):
+    """Owner chose to keep the previous navy/gold Montserrat look."""
+    if c.execute("SELECT 1 FROM settings WHERE key='noria_look_reverted'").fetchone():
+        return
+    for r in c.execute("SELECT id, name, brand FROM profiles").fetchall():
+        b = json.loads(r["brand"] or "{}")
+        if (r["name"] or "").lower().startswith("noria") and b.get("font") == "noria":
+            b.update(PREVIOUS_LOOK)
+            c.execute("UPDATE profiles SET brand=? WHERE id=?", (json.dumps(b), r["id"]))
+    c.execute("INSERT OR REPLACE INTO settings(key,value) VALUES('noria_look_reverted','true')")
+
+
+def _apply_noria_look(c):  # kept for reference; no longer called
     if c.execute("SELECT 1 FROM settings WHERE key='noria_look_applied'").fetchone():
         return
     for r in c.execute("SELECT id, name, brand FROM profiles").fetchall():
