@@ -13,7 +13,7 @@ from . import config, db, images, llm, postiz, render, video
 log = logging.getLogger("studio")
 executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="gen")
 REQUIRED = {"image": ("hook", "caption"), "carousel": ("slides", "caption"), "video": ("scenes", "caption"),
-            "poster": ("caption",)}
+            "poster": ("caption",), "product": ("caption",)}
 
 
 # ---------------------------------------------------------------- prompt templating
@@ -36,6 +36,7 @@ def prompt_vars(profile, fmt, topic, count):
     from . import maprender, posters
 
     v["places"] = ", ".join(b.get("places") or [])
+    v["products"] = "\n".join(f"{p['id']}: {p['name']} — {p['description']}" for p in db.list_products()) or "(empty)"
     routes = db.list_routes()
     v["routes"] = "; ".join(f"{r['name']} ({r['kind']})" for r in routes) or "(none yet - choose a city)"
     v["themes"] = ", ".join(maprender.THEMES)
@@ -56,7 +57,7 @@ def build_messages(profile, fmt, topic, count, prompts=None, extra=""):
 
 
 def _count(fmt, opts):
-    if fmt in ("image", "poster"):
+    if fmt in ("image", "poster", "product"):
         return 1
     n = int(opts.get("slides") or 7) if fmt == "carousel" else int(opts.get("scenes") or 5)
     return max(3, min(n, 10))
@@ -127,7 +128,8 @@ def _generate(pid):
     fmt, opts = p["format"], p["options"] or {}
     n = _count(fmt, opts)
     topic = (opts.get("topic_hint") or p["topic"] or "").strip()
-    msgs, pr, v = build_messages(prof, fmt, topic, n, extra=_poster_constraints(opts) if fmt == "poster" else "")
+    extra = _poster_constraints(opts) if fmt == "poster" else _product_constraints(opts) if fmt == "product" else ""
+    msgs, pr, v = build_messages(prof, fmt, topic, n, extra=extra)
     content = llm.chat_json(msgs, required_keys=REQUIRED[fmt])
     suffix = fill(pr["image_suffix"], v)
 
@@ -174,6 +176,10 @@ def _generate(pid):
         media, alts, pw = _make_poster_media(prof, content, opts, out_dir)
         warnings += pw
 
+    elif fmt == "product":
+        media, alts, pw = _make_product_media(prof, content, opts, out_dir)
+        warnings += pw
+
     else:
         scenes = [s for s in content["scenes"] if isinstance(s, dict)][:10]
         if not scenes:
@@ -206,6 +212,104 @@ def _generate(pid):
     db.update_post(pid, status=status, content=content, caption=caption, media=media,
                    topic=(content.get("topic") or topic or "")[:120], warnings=warnings, scheduled_at=sched, error=None)
     log.info("post %s generated (%s)", pid, status)
+
+
+# ---------------------------------------------------------------- product library posts
+FRAMES = {"oak": "light oak wood", "black": "thin matte black", "white": "white wood", "walnut": "dark walnut wood"}
+
+
+def _product_constraints(opts):
+    if opts.get("product_id"):
+        p = db.get_product(int(opts["product_id"]))
+        if p:
+            return f"Constraints: product_id must be {p['id']} ({p['name']})."
+    least = sorted(db.list_products(), key=lambda p: p["uses"])[:3]
+    return ("Prefer one of the least-posted products: " + ", ".join(f"{p['id']} ({p['name']})" for p in least)) if least else ""
+
+
+def _scene_prompt(scene, frame):
+    return (f"Photorealistic lifestyle interior photograph. Show the poster from the reference image framed in a "
+            f"{FRAMES.get(frame, FRAMES['oak'])} frame with a thin white mat: {scene}. "
+            "Keep the poster artwork EXACTLY as in the reference: same layout, map, colours, shapes and every word "
+            "of text, undistorted, sharp and fully visible, the frame seen straight-on or at a slight angle. "
+            "Natural daylight, soft shadows, realistic scale, editorial home-decor photography, no extra text or logos.")
+
+
+def _make_product_media(prof, content, opts, out_dir):
+    import random as _r
+
+    from PIL import Image
+
+    from . import posters
+
+    b = prof["brand"]
+    warnings = []
+    prods = db.list_products()
+    if not prods:
+        raise ValueError("The product library is empty. Add your poster images in Setup → Products.")
+    pid = int(opts.get("product_id") or 0) or int(content.get("product_id") or 0)
+    prod = db.get_product(pid) or min(prods, key=lambda p: (p["uses"], _r.random()))
+    img = Image.open(config.PRODUCTS_DIR / prod["file"]).convert("RGB")
+    db.use_product(prod["id"])
+    content["product_id"], content["product"] = prod["id"], prod["name"]
+    content["topic"] = content.get("topic") or prod["name"]
+    frame = content.get("frame") if content.get("frame") in FRAMES else _r.choice(list(FRAMES))
+    scenes = [s for s in (content.get("scenes") or []) if isinstance(s, str) and s.strip()]
+    scenes = (scenes + ["a bright Moroccan riad living room with tadelakt walls and zellige floor, leaning on a sideboard",
+                        "a calm modern bedroom, hanging above the bed, morning light"])[:2]
+    output = opts.get("output") or "carousel"
+    mode = opts.get("mode") or ("ai_scene" if config.FAL_KEY else "exact")
+    size = (1080, 1920) if output == "reel" else (1080, 1350)
+    aspect = "9:16" if output == "reel" else "4:5"
+
+    shots = []
+    for i, sc in enumerate(scenes[: (1 if output == "single" else 2)]):
+        shot = None
+        if mode == "ai_scene":
+            try:
+                shot = images.edit_with_reference(_scene_prompt(sc, frame), [img], aspect)
+                from PIL import ImageOps
+
+                shot = ImageOps.fit(shot, size, Image.LANCZOS)
+            except Exception as e:  # noqa: BLE001
+                warnings.append(f"AI scene failed, used an exact mockup instead ({str(e)[:160]})")
+                mode = "exact"
+        if shot is None:
+            room = None
+            if config.IMAGE_PROVIDER != "none":
+                room, warn = images.generate(posters.ai_room_prompt(), size[0], size[1], b)
+                if warn:
+                    room = None
+            shot = posters.mockup(img, _r.choice(["sunlit", "tiles", "gallery", "concrete"]), size=size,
+                                  poster_h_frac=0.5 if output == "reel" else 0.6, background=room)
+        shots.append(shot)
+    content["mode"] = mode
+
+    if output == "reel":
+        sc = [{"image": shots[0]}, {"image": posters.flat(img, size=size)}]
+        if len(shots) > 1:
+            sc.append({"image": shots[1]})
+        texts = [t for t in (content.get("reel_texts") or []) if isinstance(t, str)] + ["", "", ""]
+        for s_, t in zip(sc, texts):
+            s_["text"], s_["narration"], s_["text_y"], s_["no_handle"] = t, t, 300, True
+        music = video.pick_music(config.MUSIC_DIR) if b.get("music") else None
+        _, vw = video.build(sc, b, out_dir / "video.mp4", voiceover=bool(opts.get("voiceover")), music_path=music)
+        shots[0].save(out_dir / "cover.jpg", quality=90)
+        return ["video.mp4"], [], warnings + vw
+
+    media, alts = [], []
+    for i, shot in enumerate(shots, start=1):
+        shot.save(out_dir / f"{i:02d}.jpg", quality=93)
+        media.append(f"{i:02d}.jpg")
+        alts.append(f"{prod['name']} by {b['name']}, framed in a home")
+    if output == "carousel":
+        n = len(media)
+        posters.flat(img).save(out_dir / f"{n + 1:02d}.jpg", quality=93)
+        render.cta_slide(content.get("cta_title") or "Crée le tien", b.get("cta", ""), b, n + 2, n + 2) \
+            .save(out_dir / f"{n + 2:02d}.jpg", quality=93)
+        media += [f"{n + 1:02d}.jpg", f"{n + 2:02d}.jpg"]
+        alts += [prod["name"], b.get("cta", "")]
+    return media, alts, warnings
 
 
 # ---------------------------------------------------------------- map posters

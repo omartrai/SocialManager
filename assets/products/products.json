@@ -1,0 +1,20 @@
+[
+ {"file": "venn_cream_marrakech.jpg", "name": "Couple poster: map + star map (cream)", "kind": "couple",
+  "description": "Two overlapping circles on cream paper: the city map where a couple met (red heart pin) and the night sky of that date. Title 'Là où tout a commencé', couple names, place, coordinates and date. Gift for couples, anniversaries, weddings."},
+ {"file": "venn_navy_rabat.jpg", "name": "Couple poster: map + star map (navy)", "kind": "couple",
+  "description": "Navy version of the couple poster: blue street map of Rabat with a red heart and the starry sky of the date, gold outlines, names and date. Anniversary / engagement gift."},
+ {"file": "sky_watercolor_marrakech.jpg", "name": "Star map: watercolor night sky", "kind": "sky",
+  "description": "The exact night sky over Marrakech on a chosen date and time, in a soft navy watercolor circle, with the city name in script, date, time and coordinates. Birth, wedding or first-date gift."},
+ {"file": "heart_map_marrakech.jpg", "name": "Heart map: Marrakech", "kind": "couple",
+  "description": "Black and white street map of Marrakech cut in a heart shape with a red heart pin, spaced title MARRAKECH, coordinates and 'Là où tout a commencé'. Romantic city keepsake."},
+ {"file": "race_classic_semi_marrakech.jpg", "name": "Race poster: Semi de Marrakech (classic)", "kind": "race",
+  "description": "White race poster with the bold red route of the Marrakech half-marathon on a faded map, runner name, date, official time and distance. Personalised finisher keepsake."},
+ {"file": "race_bib_semi_marrakech.jpg", "name": "Race poster: bib number", "kind": "race",
+  "description": "Race poster with a huge bib number, the red route on a grey map, race name and date, distance and time icons. For runners who want to frame their race."},
+ {"file": "race_label_semi_marrakech.jpg", "name": "Race poster: Marrakech with elevation", "kind": "race",
+  "description": "Warm grey map with the orange route, km markers, elevation profile, big MARRAKECH title, runner name and finishing time in orange, bib number."},
+ {"file": "race_dark_semi_marrakech.jpg", "name": "Race poster: dark edition", "kind": "race",
+  "description": "Dark charcoal race poster with a glowing orange route, orange elevation area, distance, time, pace and elevation stats, tagline 'Chaque kilomètre compte'."},
+ {"file": "city_casablanca_terracotta.jpg", "name": "City map: Casablanca (terracotta)", "kind": "city",
+  "description": "Casablanca street map in terracotta lines on cream with a soft turquoise Atlantic ocean, spaced title CASABLANCA, Morocco and coordinates. Home decor for Casablancais and diaspora."}
+]

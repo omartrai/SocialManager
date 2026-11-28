@@ -33,10 +33,17 @@
         <div class="field"><label>Profile</label><select id="cProfile"></select></div>
         <div class="field"><label>Format</label>
           <div class="seg" id="fmtSeg">
-            <button data-v="poster" class="on">Map poster</button><button data-v="carousel">AI carousel</button><button data-v="video">AI reel 9:16</button><button data-v="image">AI image</button>
+            <button data-v="product">Product</button><button data-v="poster" class="on">Map poster</button><button data-v="carousel">AI carousel</button><button data-v="video">AI reel 9:16</button><button data-v="image">AI image</button>
           </div></div>
         <div class="field"><label>Topic / angle <span class="muted">(empty: the AI picks a topic using the profile's prompt)</span></label>
           <input id="cTopic" placeholder="e.g. 5 mistakes people make when…"></div>
+        <div id="optProduct" class="hide">
+          <div class="field"><label>Product <span class="muted">(click one, or let the AI pick)</span></label><div id="pdPick" class="pgrid"></div></div>
+          <div class="grid g2">
+            <div class="field"><label>Scene</label><select id="pdMode"><option value="ai_scene">AI lifestyle photo (fal.ai stages your poster)</option><option value="exact">Exact: your file framed in a room</option></select></div>
+            <div class="field"><label>Post as</label><select id="pdOutput"><option value="carousel">Carousel: 2 scenes, product, CTA</option><option value="single">Single scene</option><option value="reel">Reel 9:16</option></select></div>
+          </div>
+        </div>
         <div id="optPoster">
           <div class="grid g3">
             <div class="field"><label>Subject</label><select id="pzSubject"><option value="auto">AI picks</option><option value="city">City</option><option value="route">Marathon / trail</option></select></div>
@@ -129,7 +136,7 @@
             <div class="field"><label>Tone of voice</label><input data-b="tone"></div>
             <div class="field"><label>Language</label><input data-b="language" placeholder="English, French, Darija in Latin letters…"></div>
           </div>
-          <div class="field"><label>Default post format</label><select data-b="default_format"><option value="poster">Map poster</option><option value="carousel">AI carousel</option><option value="video">AI reel</option><option value="image">AI image</option></select></div>
+          <div class="field"><label>Default post format</label><select data-b="default_format"><option value="product">Product (from library)</option><option value="poster">Map poster</option><option value="carousel">AI carousel</option><option value="video">AI reel</option><option value="image">AI image</option></select></div>
           <div class="field"><label>Places for map posters (one per line)</label><textarea data-b="places" data-list="1" rows="4"></textarea></div>
           <div class="field"><label>Content pillars (one per line)</label><textarea data-b="pillars" data-list="1"></textarea></div>
           <div class="grid g2">
@@ -169,7 +176,7 @@
               <div id="prVars" class="vars"></div>
               <h3 style="margin-top:18px">Test the prompt</h3>
               <p class="muted" style="margin-top:0">Uses your unsaved edits. Calls the text AI only (no images).</p>
-              <div class="grid g2"><select id="tFmt"><option>carousel</option><option>video</option><option>image</option><option>poster</option></select><input id="tTopic" placeholder="topic (optional)"></div>
+              <div class="grid g2"><select id="tFmt"><option>product</option><option>carousel</option><option>video</option><option>image</option><option>poster</option></select><input id="tTopic" placeholder="topic (optional)"></div>
               <button class="btn" id="tGo" style="margin-top:10px">Run test</button>
               <div id="tOut"></div>
             </div>
@@ -198,6 +205,17 @@
         <input type="file" id="musicFile" accept="audio/*" style="margin-top:8px">
       </div>
       <div class="card"><h2>Status</h2><div id="cfg"></div></div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h2>Products: your poster designs</h2>
+      <p class="muted">The real designs you sell. "Product" posts pick one of these and fal.ai stages it in a lifestyle photo. Upload sharp exports (1500px+ tall is best) and give each a short description: the AI uses it to pick the product and write the caption.</p>
+      <div id="productList" class="pgrid big"></div>
+      <div class="grid g3" style="margin-top:14px">
+        <div class="field"><label>Images</label><input type="file" id="pFiles" accept="image/*" multiple></div>
+        <div class="field"><label>Type</label><select id="pKind"><option value="city">City map</option><option value="couple">Couple / love</option><option value="sky">Star map</option><option value="race">Race / marathon</option><option value="trail">Trail</option><option value="other">Other</option></select></div>
+        <div class="field"><label>Description <span class="muted">(optional)</span></label><input id="pDesc" placeholder="e.g. Rabat map in navy, gift for…"></div>
+      </div>
+      <button class="btn primary" id="pUpload">Add to library</button>
     </div>
     <div class="card" style="margin-top:16px">
       <h2>Routes library: marathons &amp; trails</h2>

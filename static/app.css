@@ -128,3 +128,10 @@ td, th { padding: 10px; border-bottom: 1px solid var(--table-border); text-align
 pre { white-space: pre-wrap; font-size: 12px; color: var(--muted); max-height: 220px; overflow: auto; background: var(--input); padding: 10px; border-radius: 8px }
 details summary { cursor: pointer } code { font-size: 12px }
 ::-webkit-scrollbar { width: 8px; height: 8px } ::-webkit-scrollbar-thumb { background: var(--sep); border-radius: 8px }
+
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px}.pgrid.big{grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+.pcard{border:2px solid transparent;border-radius:10px;overflow:hidden;cursor:pointer;background:var(--input);position:relative}
+.pcard img{width:100%;aspect-ratio:3/4;object-fit:cover;display:block}.pcard.on{border-color:var(--primary)}
+.pcard .auto{aspect-ratio:3/4;display:grid;place-items:center;font-weight:700;color:var(--muted);font-size:12px;text-align:center;padding:6px}
+.pcard .pm{padding:8px;font-size:12px}.pcard .pm b{display:block;margin-bottom:4px}.pcard textarea{min-height:60px;font-size:11px;padding:6px}
+.pcard .x{position:absolute;top:6px;right:6px}

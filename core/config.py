@@ -7,8 +7,9 @@ FONTS_DIR = ROOT / "fonts"
 DATA_DIR = Path(os.getenv("DATA_DIR", ROOT / "data"))
 MEDIA_DIR = DATA_DIR / "media"
 MUSIC_DIR = DATA_DIR / "music"
+PRODUCTS_DIR = DATA_DIR / "products"
 DB_PATH = DATA_DIR / "studio.db"
-for d in (DATA_DIR, MEDIA_DIR, MUSIC_DIR):
+for d in (DATA_DIR, MEDIA_DIR, MUSIC_DIR, PRODUCTS_DIR):
     d.mkdir(parents=True, exist_ok=True)
 
 
@@ -39,6 +40,7 @@ POLLINATIONS_TOKEN = env("POLLINATIONS_TOKEN")
 POLLINATIONS_MODEL = env("POLLINATIONS_MODEL", "flux")
 FAL_KEY = env("FAL_KEY")
 FAL_MODEL = env("FAL_MODEL", "fal-ai/flux/schnell")
+FAL_EDIT_MODEL = env("FAL_EDIT_MODEL", "fal-ai/nano-banana-2/edit")  # stages real product photos
 OPENROUTER_API_KEY = env("OPENROUTER_API_KEY", LLM_API_KEY)
 OPENROUTER_IMAGE_MODEL = env("OPENROUTER_IMAGE_MODEL", "google/gemini-3.1-flash-image")
 
@@ -51,7 +53,7 @@ TIKTOK_POSTING_METHOD = env("TIKTOK_POSTING_METHOD", "DIRECT_POST")  # or UPLOAD
 TIKTOK_AI_LABEL = env("TIKTOK_AI_LABEL", "true").lower() == "true"
 
 TTS_VOICE = env("TTS_VOICE", "en-US-AndrewNeural")
-FORMATS = ("image", "carousel", "video", "poster")
+FORMATS = ("image", "carousel", "video", "poster", "product")
 
 DEFAULT_BRAND = {
     "name": "Noria",
@@ -99,6 +101,7 @@ PROMPT_VARS = {
     "image_style": "Image style",
     "avoid": "Things to avoid in images",
     "places": "Cities for map posters (Brand tab)",
+    "products": "Product library: id, name, description",
     "routes": "Marathons / trails in the routes library",
     "themes": "Poster colour themes (ids)",
     "layouts": "Poster layouts (ids)",
@@ -139,6 +142,16 @@ sandstone / terracotta for desert cities, race_white / race_grey / noir for mara
 Pick a layout from: {{layouts}} and a mockup scene from: {{scenes}}. Vary themes, layouts and scenes from post to post.
 The caption speaks to people who love this place or this race (memories, home, the finish line), then invites them to
 create their own poster: {{cta}}. Never invent race dates, finishing times or statistics.""",
+    "product": """Create an Instagram post that promotes ONE real {{name}} product from this library
+(id: name — description):
+{{products}}
+{{topic_line}}
+Pick the product that best fits the topic, and vary products from post to post.
+Describe 2 different photorealistic lifestyle scenes where this framed poster would naturally live in Morocco
+(e.g. a riad living room with zellige and tadelakt, a runner's apartment with the finisher medal on a shelf,
+a couple's bedroom above the bed, a bright Casablanca apartment, a gift being unwrapped).
+The caption speaks to the moment the poster celebrates (love story, finish line, hometown, a special night),
+then invites people to create their own: {{cta}}.""",
     "topic_new": "Choose a fresh, specific, high-engagement topic from the content pillars. Do NOT repeat these recent topics: {{recent_topics}}",
     "topic_given": "Topic / angle requested: {{topic}}",
     "image_suffix": "Style: {{image_style}}. Avoid: {{avoid}}. Vertical composition, high detail, photorealistic.",
@@ -184,6 +197,17 @@ SCHEMAS["poster"] = """{
   "layout": "layout id from the list",
   "scene": "scene id from the list",
   "tagline": "short line printed on race posters, max 8 words",
+  "cta_title": "headline for the last carousel slide, max 6 words",
+  "reel_texts": ["on-screen text 1, max 7 words", "text 2", "text 3"],
+  "caption": "caption, 2-4 short paragraphs, ends with the CTA, NO hashtags",
+  "hashtags": ["#tag", "... 6-10 relevant hashtags"]
+}"""
+
+SCHEMAS["product"] = """{
+  "topic": "short label, e.g. 'Couple star map - anniversary'",
+  "product_id": 1,
+  "frame": "oak, black, white or walnut",
+  "scenes": ["scene 1: room, light, props, where the frame stands or hangs", "scene 2: a different room or moment"],
   "cta_title": "headline for the last carousel slide, max 6 words",
   "reel_texts": ["on-screen text 1, max 7 words", "text 2", "text 3"],
   "caption": "caption, 2-4 short paragraphs, ends with the CTA, NO hashtags",

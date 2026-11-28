@@ -44,6 +44,10 @@ def init():
                 name TEXT, kind TEXT, date TEXT, time TEXT, city TEXT,
                 points TEXT, distance_km REAL, gain_m INTEGER, source TEXT, created_at TEXT
             );
+            CREATE TABLE IF NOT EXISTS products (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT, kind TEXT, description TEXT, file TEXT, uses INTEGER DEFAULT 0, created_at TEXT
+            );
             CREATE INDEX IF NOT EXISTS idx_posts_status ON posts(status, scheduled_at);
             """
         )
@@ -54,7 +58,9 @@ def init():
             now = utcnow()
             c.execute("INSERT INTO profiles(name,brand,prompts,accounts,created_at,updated_at) VALUES(?,?,?,?,?,?)",
                       (DEFAULT_BRAND["name"], json.dumps(DEFAULT_BRAND), "{}", "[]", now, now))
+    with conn() as c:
         _seed_noria(c)
+        _seed_products(c)
 
 
 NORIA_BRAND = {
@@ -77,6 +83,66 @@ def _seed_noria(c):
         if (r["name"] or "").lower().startswith("noria") and not b.get("niche"):
             b.update(NORIA_BRAND)
             c.execute("UPDATE profiles SET brand=? WHERE id=?", (json.dumps(b), r["id"]))
+
+
+def _seed_products(c):
+    """First start: copy the bundled example products (assets/products) into the library on the volume."""
+    import shutil
+
+    from .config import PRODUCTS_DIR, ROOT
+
+    if c.execute("SELECT 1 FROM products LIMIT 1").fetchone() or c.execute(
+            "SELECT 1 FROM settings WHERE key='products_seeded'").fetchone():
+        return
+    src = ROOT / "assets" / "products"
+    meta = json.loads((src / "products.json").read_text()) if (src / "products.json").exists() else []
+    for m in meta:
+        if (src / m["file"]).exists():
+            shutil.copy(src / m["file"], PRODUCTS_DIR / m["file"])
+            c.execute("INSERT INTO products(name,kind,description,file,created_at) VALUES(?,?,?,?,?)",
+                      (m["name"], m["kind"], m["description"], m["file"], utcnow()))
+    c.execute("INSERT OR REPLACE INTO settings(key,value) VALUES('products_seeded','true')")
+    # Noria promotes its real products by default
+    for r in c.execute("SELECT id, name, brand FROM profiles").fetchall():
+        if (r["name"] or "").lower().startswith("noria"):
+            b = json.loads(r["brand"] or "{}")
+            b["default_format"] = "product"
+            c.execute("UPDATE profiles SET brand=? WHERE id=?", (json.dumps(b), r["id"]))
+
+
+# ---------------------------------------------------------------- products
+def list_products():
+    with conn() as c:
+        return [dict(r) for r in c.execute("SELECT * FROM products ORDER BY id").fetchall()]
+
+
+def get_product(pid):
+    with conn() as c:
+        r = c.execute("SELECT * FROM products WHERE id=?", (pid,)).fetchone()
+    return dict(r) if r else None
+
+
+def add_product(name, kind, description, file):
+    with conn() as c:
+        return c.execute("INSERT INTO products(name,kind,description,file,created_at) VALUES(?,?,?,?,?)",
+                         (name, kind, description, file, utcnow())).lastrowid
+
+
+def update_product(pid, **f):
+    f = {k: v for k, v in f.items() if k in ("name", "kind", "description")}
+    if f:
+        with conn() as c:
+            c.execute(f"UPDATE products SET {','.join(f'{k}=?' for k in f)} WHERE id=?", (*f.values(), pid))
+
+
+def use_product(pid):
+    with conn() as c:
+        c.execute("UPDATE products SET uses=uses+1 WHERE id=?", (pid,))
+
+
+def delete_product(pid):
+    with conn() as c:
+        c.execute("DELETE FROM products WHERE id=?", (pid,))
 
 
 # ---------------------------------------------------------------- routes

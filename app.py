@@ -85,6 +85,7 @@ def state():
         prompt_defaults=config.DEFAULT_PROMPTS,
         prompt_vars=config.PROMPT_VARS,
         routes=db.list_routes(),
+        products=db.list_products(),
         poster_options={"themes": {k: v["name"] for k, v in maprender.THEMES.items()},
                         "layouts": posters.LAYOUTS, "scenes": posters.SCENES},
         schemas=config.SCHEMAS,
@@ -92,6 +93,7 @@ def state():
             "app_name": config.APP_NAME, "llm": bool(config.LLM_API_KEY), "llm_model": config.LLM_MODEL,
             "llm_key": config.mask(config.LLM_API_KEY), "postiz_key": config.mask(config.POSTIZ_API_KEY),
             "image_provider": config.IMAGE_PROVIDER, "postiz": bool(config.POSTIZ_API_KEY),
+            "fal": bool(config.FAL_KEY), "fal_edit_model": config.FAL_EDIT_MODEL,
             "postiz_url": config.POSTIZ_BASE_URL, "timezone": config.TIMEZONE, "password": bool(config.APP_PASSWORD),
         },
     )
@@ -167,6 +169,54 @@ def test_prompt(pid):
                                             prompts=d.get("prompts"), opts=d.get("options")))
     except (llm.LLMError, ValueError) as e:
         return jsonify(error=str(e)), 400
+
+
+# ---------------------------------------------------------------- product library
+@app.get("/products/<path:fname>")
+@login_required
+def product_file(fname):
+    return send_from_directory(config.PRODUCTS_DIR, fname)
+
+
+@app.post("/api/products")
+@login_required
+def upload_products():
+    import uuid
+
+    from PIL import Image
+
+    files = request.files.getlist("files")
+    if not files:
+        return jsonify(error="Choose at least one image"), 400
+    added = []
+    for f in files:
+        try:
+            im = Image.open(f.stream).convert("RGB")
+        except Exception:  # noqa: BLE001
+            continue
+        name = request.form.get("name") if len(files) == 1 and request.form.get("name") else \
+            (f.filename or "Product").rsplit(".", 1)[0].replace("_", " ").replace("-", " ")
+        fn = f"{uuid.uuid4().hex[:12]}.jpg"
+        im.save(config.PRODUCTS_DIR / fn, quality=95)
+        added.append(db.add_product(name, request.form.get("kind", "city"), request.form.get("description", ""), fn))
+    return jsonify(ids=added)
+
+
+@app.patch("/api/products/<int:pid>")
+@login_required
+def edit_product(pid):
+    db.update_product(pid, **body())
+    return jsonify(ok=True)
+
+
+@app.delete("/api/products/<int:pid>")
+@login_required
+def delete_product(pid):
+    p = db.get_product(pid)
+    if p:
+        db.delete_product(pid)
+        (config.PRODUCTS_DIR / p["file"]).unlink(missing_ok=True)
+    return jsonify(ok=True)
 
 
 # ---------------------------------------------------------------- routes library (marathons, trails)

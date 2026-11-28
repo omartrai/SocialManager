@@ -80,6 +80,37 @@ def _openrouter(prompt, w, h, seed):
     return Image.open(io.BytesIO(requests.get(url, timeout=120).content))
 
 
+def _data_uri(img, max_side=1536):
+    im = img.convert("RGB")
+    im.thumbnail((max_side, max_side), Image.LANCZOS)
+    buf = io.BytesIO()
+    im.save(buf, "JPEG", quality=93)
+    return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
+
+
+def edit_with_reference(prompt, refs, aspect="4:5"):
+    """Stage real product images (PIL list) in a new scene with fal's image-edit model (Nano Banana 2 edit).
+    Returns a PIL image. Raises ImageError."""
+    if not config.FAL_KEY:
+        raise ImageError("FAL_KEY not set")
+    r = requests.post(
+        f"https://fal.run/{config.FAL_EDIT_MODEL}",
+        headers={"Authorization": f"Key {config.FAL_KEY}", "Content-Type": "application/json"},
+        json={"prompt": prompt, "image_urls": [_data_uri(x) for x in refs], "aspect_ratio": aspect,
+              "output_format": "png", "num_images": 1, "resolution": "1K"},
+        timeout=300,
+    )
+    if r.status_code >= 400:
+        raise ImageError(f"fal edit {r.status_code}: {r.text[:300]}")
+    imgs = r.json().get("images") or []
+    if not imgs:
+        raise ImageError("fal edit returned no image")
+    url = imgs[0]["url"]
+    if url.startswith("data:"):
+        return Image.open(io.BytesIO(base64.b64decode(url.split(",", 1)[1]))).convert("RGB")
+    return Image.open(io.BytesIO(requests.get(url, timeout=120).content)).convert("RGB")
+
+
 PROVIDERS = {"pollinations": _pollinations, "fal": _fal, "openrouter": _openrouter}
 
 

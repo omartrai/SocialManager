@@ -8,13 +8,14 @@ const PROMPT_KEYS = [
   ["carousel", "Carousel", "Instructions for carousels. The slide JSON format is added after it automatically."],
   ["video", "Reel / video", "Instructions for 9:16 reels: hook, scenes, voiceover."],
   ["image", "Single image", "Instructions for single-image posts."],
+  ["product", "Product", "Instructions for product posts: which design from your library, which scenes, and the caption."],
   ["poster", "Map poster", "Instructions for map-poster posts: which city or race, theme, layout, mockup and caption."],
   ["topic_new", "Topic: auto", "Becomes {{topic_line}} when you leave the topic empty."],
   ["topic_given", "Topic: given", "Becomes {{topic_line}} when you type a topic."],
   ["image_suffix", "Image style suffix", "Added to every AI image prompt the model writes."],
 ];
 let S = { profiles: [], autopilot: { slots: [] }, accounts: [], config: {}, music: [], prompt_defaults: {}, prompt_vars: {}, schemas: {} };
-let fmt = "poster", qStatus = "draft", poll = null, curProfile = null, draft = null, prKey = "system";
+let pickedProduct = null, fmt = "poster", qStatus = "draft", poll = null, curProfile = null, draft = null, prKey = "system";
 
 async function api(path, opts = {}) {
   const isForm = opts.body instanceof FormData;
@@ -61,7 +62,7 @@ async function loadState(keepProfile = true) {
   $("#qProfile").innerHTML = profileOptions($("#qProfile").value, true);
   syncCreateAccounts();
   if (!keepProfile || !profById(curProfile)) curProfile = S.profiles[0]?.id;
-  renderProfiles(); renderAutopilot(); renderSetup(); renderPosterOptions(); renderRoutes();
+  renderProfiles(); renderAutopilot(); renderSetup(); renderPosterOptions(); renderRoutes(); renderProducts();
   if (!window._fmtInit) { window._fmtInit = true; selectFormat(profById($("#cProfile").value)?.brand.default_format || "poster"); }
 }
 
@@ -73,7 +74,8 @@ $$("#fmtSeg button").forEach(b => b.onclick = () => {
   fmt = b.dataset.v; $$("#fmtSeg button").forEach(x => x.classList.toggle("on", x === b));
   $("#optSlides").classList.toggle("hide", fmt !== "carousel"); $("#optStyle").classList.toggle("hide", fmt !== "carousel");
   $("#optScenes").classList.toggle("hide", fmt !== "video"); $("#optVoice").classList.toggle("hide", fmt !== "video");
-  $("#optPoster").classList.toggle("hide", fmt !== "poster"); $("#optGeneric").classList.toggle("hide", fmt === "poster");
+  $("#optPoster").classList.toggle("hide", fmt !== "poster"); $("#optGeneric").classList.toggle("hide", ["poster", "product"].includes(fmt));
+  $("#optProduct").classList.toggle("hide", fmt !== "product");
 });
 $("#pzSubject").onchange = () => { const v = $("#pzSubject").value; $("#pzRouteW").classList.toggle("hide", v !== "route"); $("#pzPlaceW").classList.toggle("hide", v === "route"); };
 function renderPosterOptions() {
@@ -90,7 +92,7 @@ $("#cGo").onclick = async () => {
   if (mode !== "review" && !accounts.length) return toast("Pick at least one account to auto-publish", true);
   const body = {
     profile_id: +$("#cProfile").value, format: fmt, topic: $("#cTopic").value, count: +$("#cCount").value || 1, accounts,
-    options: fmt === "poster"
+    options: fmt === "product" ? { product_id: pickedProduct || "", mode: $("#pdMode").value, output: $("#pdOutput").value, voiceover: false } : fmt === "poster"
       ? { subject: $("#pzSubject").value, place: $("#pzSubject").value === "route" ? "" : $("#pzPlace").value.trim(), route_id: $("#pzSubject").value === "route" ? $("#pzRoute").value : "",
           theme: $("#pzTheme").value, layout: $("#pzLayout").value, scene: $("#pzScene").value, output: $("#pzOutput").value, voiceover: false }
       : { slides: +$("#cSlides").value, scenes: +$("#cScenes").value, carousel_style: $("#cStyle").value, voiceover: $("#cVoice").value === "1" },
@@ -183,7 +185,7 @@ function renderAutopilot() {
     <td><select class="sProf">${profileOptions(s.profile_id || S.profiles[0]?.id)}</select></td>
     <td><div class="days">${DAYS.map((d, k) => `<span class="${(s.days || []).includes(k) ? "on" : ""}" data-k="${k}">${d.slice(0, 2)}</span>`).join("")}</div></td>
     <td><input type="time" class="sTime" value="${esc(s.time || "10:00")}"></td>
-    <td><select class="sFmt">${["carousel", "video", "image", "poster"].map(f => `<option ${s.format === f ? "selected" : ""}>${f}</option>`).join("")}</select></td>
+    <td><select class="sFmt">${["product", "poster", "carousel", "video", "image"].map(f => `<option ${s.format === f ? "selected" : ""}>${f}</option>`).join("")}</select></td>
     <td><div class="chips sAcc"></div></td>
     <td><input class="sHint" value="${esc(s.topic_hint || "")}" placeholder="optional"></td>
     <td><button class="btn sm sRun">Run now</button> <button class="btn sm danger sDel">✕</button></td></tr>`).join("")
@@ -294,6 +296,7 @@ function renderSetup() {
   const c = S.config, row = (ok, t, hint) => `<div class="note ${ok ? "ok" : "bad"}">${ok ? "✓" : "✕"} ${t}${!ok && hint ? `<br><small>${hint}</small>` : ""}</div>`;
   $("#cfg").innerHTML = row(c.postiz, `Postiz API · <code>${esc(c.postiz_url)}</code>`, "Set POSTIZ_API_KEY and POSTIZ_BASE_URL (Postiz: Settings, then Public API)")
     + row(c.llm, `Text AI · <code>${esc(c.llm_model)}</code> · key <code>${esc(c.llm_key)}</code> <button class="btn sm" id="chkLlm">Check key</button>`, "Set OPENROUTER_API_KEY (or LLM_API_KEY)")
+    + row(c.fal, `fal.ai product scenes · <code>${esc(c.fal_edit_model)}</code>`, "Set FAL_KEY to let fal.ai stage your products in lifestyle photos")
     + row(c.image_provider !== "none", `Image AI · ${esc(c.image_provider)}`, "IMAGE_PROVIDER=none uses brand gradients only")
     + row(c.password, "Password protection", "Set APP_PASSWORD. Until you do, anyone with the URL can use the app.")
     + `<div id="llmRes"></div><p class="muted">Timezone: ${esc(c.timezone)} · ${S.profiles.length} profile(s) · ${S.accounts.length} channel(s)</p>`;
@@ -304,6 +307,28 @@ document.addEventListener("click", async e => {
   const r = await api("/api/check-llm").catch(er => ({ ok: false, error: er.message }));
   $("#llmRes").innerHTML = `<div class="note ${r.ok ? "ok" : "bad"}">${r.ok ? "✓ OpenRouter accepted the key" : "✕ Rejected"} · ${esc(r.key || "")}<br><small>${esc(r.body || r.error || "")}</small></div>`;
 });
+function renderProducts() {
+  const list = S.products || [];
+  $("#pdPick").innerHTML = `<div class="pcard ${!pickedProduct ? "on" : ""}" data-id=""><div class="auto">AI picks</div></div>` +
+    list.map(p => `<div class="pcard ${pickedProduct == p.id ? "on" : ""}" data-id="${p.id}" title="${esc(p.name)}"><img src="/products/${esc(p.file)}" loading="lazy"></div>`).join("");
+  $$("#pdPick .pcard").forEach(c => c.onclick = () => { pickedProduct = c.dataset.id || null; renderProducts(); });
+  $("#productList").innerHTML = list.map(p => `<div class="pcard" data-id="${p.id}"><img src="/products/${esc(p.file)}" loading="lazy">
+    <button class="btn sm danger x" data-del="${p.id}">✕</button>
+    <div class="pm"><input class="pName" value="${esc(p.name)}"><textarea class="pDesc">${esc(p.description || "")}</textarea>
+    <span class="muted">${esc(p.kind)} · posted ${p.uses}×</span></div></div>`).join("") || `<p class="muted">No products yet.</p>`;
+  $$("#productList .pcard").forEach(c => {
+    const id = c.dataset.id, save = () => api("/api/products/" + id, { method: "PATCH", body: { name: $(".pName", c).value, description: $(".pDesc", c).value } }).then(() => toast("Saved"));
+    $(".pName", c).onchange = save; $(".pDesc", c).onchange = save;
+    $("[data-del]", c).onclick = async () => { if (!confirm("Remove this product?")) return; await api("/api/products/" + id, { method: "DELETE" }); loadState(); };
+  });
+}
+$("#pUpload").onclick = async () => {
+  const files = $("#pFiles").files; if (!files.length) return toast("Choose images", true);
+  const fd = new FormData(); [...files].forEach(f => fd.append("files", f)); fd.append("kind", $("#pKind").value); fd.append("description", $("#pDesc").value);
+  $("#pUpload").disabled = true;
+  try { const r = await api("/api/products", { method: "POST", body: fd }); toast(`${r.ids.length} product(s) added`); $("#pFiles").value = ""; $("#pDesc").value = ""; loadState(); }
+  catch (e) { toast(e.message, true); } finally { $("#pUpload").disabled = false; }
+};
 function renderRoutes() {
   const list = S.routes || [];
   $("#routeList").innerHTML = list.length ? `<table><thead><tr><th>Name</th><th>Type</th><th>Distance</th><th>Climb</th><th>Date</th><th>Time</th><th></th></tr></thead><tbody>${list.map(r => `<tr>
