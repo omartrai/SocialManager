@@ -55,7 +55,7 @@ def _scene(bg, overlay, audio, dur, out, zoom_in):
 def build(scenes, brand, out_path, voiceover=True, music_path=None, title=None):
     """scenes: list of {image: PIL.Image(1080x1920), text, narration}. Returns (path, warnings)."""
     warnings = []
-    tmp = Path(tempfile.mkdtemp(prefix="noria_vid_"))
+    tmp = Path(tempfile.mkdtemp(prefix="sm_vid_"))
     try:
         parts = []
         for i, sc in enumerate(scenes):

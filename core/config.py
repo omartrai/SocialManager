@@ -17,7 +17,7 @@ def env(key, default=""):
     return v.strip() if v and v.strip() else default
 
 
-APP_NAME = env("APP_NAME", "Noria Studio")
+APP_NAME = env("APP_NAME", "Social Manager")
 APP_PASSWORD = env("APP_PASSWORD")
 SECRET_KEY = env("SECRET_KEY", "change-me-" + (APP_PASSWORD or "dev"))
 TIMEZONE = env("TIMEZONE", "Africa/Casablanca")

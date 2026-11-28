@@ -17,8 +17,8 @@ def chat(messages, temperature=0.8, max_tokens=2500):
     headers = {
         "Authorization": f"Bearer {config.LLM_API_KEY}",
         "Content-Type": "application/json",
-        "HTTP-Referer": "https://noria-studio.app",
-        "X-Title": "Noria Studio",
+        "HTTP-Referer": "https://github.com/omartrai/SocialManager",
+        "X-Title": "Social Manager",
     }
     body = {"model": config.LLM_MODEL, "messages": messages, "temperature": temperature, "max_tokens": max_tokens}
     last = None

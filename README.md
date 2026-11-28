@@ -1,4 +1,4 @@
-# Noria Studio
+# Social Manager
 
 Flask app that **generates** Instagram content (carousels, single images, 9:16 reels with AI voiceover) and **auto-posts** it through a self-hosted [Postiz](https://github.com/gitroomhq/postiz-app). It handles many Instagram accounts (plus TikTok, FB, YT, X… if connected in Postiz).
 
