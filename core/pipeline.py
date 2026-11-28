@@ -128,7 +128,7 @@ def _generate(pid):
     fmt, opts = p["format"], p["options"] or {}
     n = _count(fmt, opts)
     topic = (opts.get("topic_hint") or p["topic"] or "").strip()
-    extra = _poster_constraints(opts) if fmt == "poster" else _product_constraints(opts) if fmt == "product" else ""
+    extra = _poster_constraints(opts, b) if fmt == "poster" else _product_constraints(opts, b) if fmt == "product" else ""
     msgs, pr, v = build_messages(prof, fmt, topic, n, extra=extra)
     content = llm.chat_json(msgs, required_keys=REQUIRED[fmt])
     suffix = fill(pr["image_suffix"], v)
@@ -214,17 +214,81 @@ def _generate(pid):
     log.info("post %s generated (%s)", pid, status)
 
 
+# ---------------------------------------------------------------- variety
+import threading
+
+_pick_lock = threading.Lock()
+
+
+def fresh(key, options, avoid=None, remember=True):
+    """Random choice that skips the most recent picks for this key (no repeats across posts)."""
+    with _pick_lock:
+        return _fresh(key, options, avoid, remember)
+
+
+def _fresh(key, options, avoid, remember):
+    import random as _r
+
+    options = [o for o in options if o]
+    if not options:
+        return None
+    avoid = avoid if avoid is not None else max(1, min(len(options) - 1, 8))
+    recent = db.recent_picks(key)[-avoid:]
+    pool = [o for o in options if o not in recent] or options
+    pick = _r.choice(pool)
+    if remember:
+        db.push_pick(key, pick)
+    return pick
+
+
+PALETTES = [
+    "deep navy and warm gold", "terracotta and cream", "sage green and off-white", "black and white",
+    "ocean blue and sand", "charcoal and bright orange", "blush pink and burgundy", "emerald and ivory",
+    "Majorelle blue and white", "ochre and dark brown", "slate grey and coral", "midnight blue and silver",
+]
+ROOMS = [
+    "in a Moroccan riad living room with tadelakt walls, zellige floor and a brass lantern, leaning on a cedar sideboard",
+    "hanging above the bed in a calm bedroom with linen bedding and morning light",
+    "in a bright modern Casablanca apartment with a velvet sofa and a large window",
+    "on the wall of a minimalist home office with a wooden desk, a laptop and a plant",
+    "leaning on a console in an entrance hallway with a woven basket and keys",
+    "being unwrapped as a gift on a dining table with kraft paper and a ribbon",
+    "in a runner's room next to a finisher medal hanging from a shelf and running shoes on the floor",
+    "on the wall of a cosy café corner with a mint tea glass on the table",
+    "above a sofa in a Scandinavian living room with sunlight and leaf shadows",
+    "on an easel in a bright design studio with rolled paper and pencils",
+    "on a gallery wall next to two smaller frames in a modern loft",
+    "in a terracotta-toned Marrakech-style salon with poufs and a Berber rug",
+]
+FRAMES_LIST = ["oak", "black", "white", "walnut"]
+
+
 # ---------------------------------------------------------------- product library posts
 FRAMES = {"oak": "light oak wood", "black": "thin matte black", "white": "white wood", "walnut": "dark walnut wood"}
 
 
-def _product_constraints(opts):
+def _product_constraints(opts, brand=None):
+    prods = db.list_products()
     if opts.get("product_id"):
         p = db.get_product(int(opts["product_id"]))
-        if p:
-            return f"Constraints: product_id must be {p['id']} ({p['name']})."
-    least = sorted(db.list_products(), key=lambda p: p["uses"])[:3]
-    return ("Prefer one of the least-posted products: " + ", ".join(f"{p['id']} ({p['name']})" for p in least)) if least else ""
+    else:
+        pid = fresh("product", [x["id"] for x in prods])
+        p = db.get_product(pid) if pid else None
+    places = (brand or {}).get("places") or ["Casablanca", "Rabat", "Fès", "Tanger", "Agadir", "Essaouira"]
+    opts["_pick"] = {
+        "product_id": p["id"] if p else None,
+        "city": opts.get("city") or fresh("city", places),
+        "palette": fresh("palette", PALETTES),
+        "rooms": [fresh("room", ROOMS), fresh("room", ROOMS)],
+        "frame": fresh("frame", FRAMES_LIST, avoid=2),
+    }
+    pk = opts["_pick"]
+    rules = [f"product_id must be {p['id']} ({p['name']})" if p else "",
+             f"the personalised version is for the city of {pk['city']}",
+             f"its colour palette is {pk['palette']}",
+             f"scene 1 is the poster {pk['rooms'][0]}", f"scene 2 is the poster {pk['rooms'][1]}",
+             f"frame is {pk['frame']}"]
+    return "Constraints: " + "; ".join(r for r in rules if r) + "."
 
 
 def _scene_prompt(scene, frame):
@@ -233,6 +297,22 @@ def _scene_prompt(scene, frame):
             "Keep the poster artwork EXACTLY as in the reference: same layout, map, colours, shapes and every word "
             "of text, undistorted, sharp and fully visible, the frame seen straight-on or at a slight angle. "
             "Natural daylight, soft shadows, realistic scale, editorial home-decor photography, no extra text or logos.")
+
+
+def _variant_prompt(prod, scene, frame, city, palette, variant, brand):
+    texts = [t for t in [variant.get("title"), variant.get("subtitle"), variant.get("date"), variant.get("details")] if t]
+    quoted = "; ".join(f'"{t}"' for t in texts)
+    return (
+        f"The reference image is a {prod['kind']} poster design by {brand['name']} ({prod['name']}). "
+        "Create a photorealistic lifestyle photograph of a NEW poster made with this exact design template: same layout, "
+        "composition, proportions, typography style, line weights and level of detail as the reference. "
+        f"Personalise it for {city}: the map shows {city}'s streets and coastline/terrain (not the reference city), "
+        f"with a {palette} colour palette. "
+        + (f"The poster's text reads exactly: {quoted}. Spell every word exactly as written. " if quoted else "")
+        + f"The poster is framed in a {FRAMES.get(frame, FRAMES['oak'])} frame with a thin white mat, {scene}. "
+        "Natural daylight, soft realistic shadows, true-to-scale, sharp poster fully visible, editorial home-decor "
+        "photography. No extra logos or watermarks."
+    )
 
 
 def _make_product_media(prof, content, opts, out_dir):
@@ -247,33 +327,43 @@ def _make_product_media(prof, content, opts, out_dir):
     prods = db.list_products()
     if not prods:
         raise ValueError("The product library is empty. Add your poster images in Setup → Products.")
-    pid = int(opts.get("product_id") or 0) or int(content.get("product_id") or 0)
+    pk = opts.get("_pick") or {}
+    pid = int(opts.get("product_id") or 0) or int(pk.get("product_id") or 0) or int(content.get("product_id") or 0)
     prod = db.get_product(pid) or min(prods, key=lambda p: (p["uses"], _r.random()))
+    db.push_pick("product", prod["id"])
     img = Image.open(config.PRODUCTS_DIR / prod["file"]).convert("RGB")
     db.use_product(prod["id"])
     content["product_id"], content["product"] = prod["id"], prod["name"]
     content["topic"] = content.get("topic") or prod["name"]
-    frame = content.get("frame") if content.get("frame") in FRAMES else _r.choice(list(FRAMES))
-    scenes = [s for s in (content.get("scenes") or []) if isinstance(s, str) and s.strip()]
-    scenes = (scenes + ["a bright Moroccan riad living room with tadelakt walls and zellige floor, leaning on a sideboard",
-                        "a calm modern bedroom, hanging above the bed, morning light"])[:2]
+    frame = pk.get("frame") or (content.get("frame") if content.get("frame") in FRAMES else _r.choice(list(FRAMES)))
+    rooms = pk.get("rooms") or [fresh("room", ROOMS), fresh("room", ROOMS)]
+    llm_scenes = [s for s in (content.get("scenes") or []) if isinstance(s, str) and s.strip()]
+    scenes = [f"{rooms[i]}. {llm_scenes[i]}" if i < len(llm_scenes) else rooms[i] for i in range(2)]
     output = opts.get("output") or "carousel"
-    mode = opts.get("mode") or ("ai_scene" if config.FAL_KEY else "exact")
+    mode = opts.get("mode") or ("ai_variant" if config.FAL_KEY else "exact")
+    variant = content.get("variant") if isinstance(content.get("variant"), dict) else {}
+    city = pk.get("city") or ""
+    palette = pk.get("palette") or ""
+    content.update(city=city, palette=palette, frame=frame, rooms=rooms)
     size = (1080, 1920) if output == "reel" else (1080, 1350)
     aspect = "9:16" if output == "reel" else "4:5"
 
     shots = []
-    for i, sc in enumerate(scenes[: (1 if output == "single" else 2)]):
+    for i, sc in enumerate(scenes[: (1 if output == "single" else 2)]):  # noqa: B007
         shot = None
-        if mode == "ai_scene":
+        if mode in ("ai_scene", "ai_variant"):
             try:
-                shot = images.edit_with_reference(_scene_prompt(sc, frame), [img], aspect)
+                prompt = _variant_prompt(prod, sc, frame, city, palette, variant, b) if mode == "ai_variant" \
+                    else _scene_prompt(sc, frame)
+                shot = images.edit_with_reference(prompt, [img], aspect)
                 from PIL import ImageOps
 
                 shot = ImageOps.fit(shot, size, Image.LANCZOS)
             except Exception as e:  # noqa: BLE001
                 warnings.append(f"AI scene failed, used an exact mockup instead ({str(e)[:160]})")
                 mode = "exact"
+        if mode == "ai_variant":
+            content["topic"] = f"{prod['name'].split(':')[0]} · {city}"
         if shot is None:
             room = None
             if config.IMAGE_PROVIDER != "none":
@@ -286,7 +376,9 @@ def _make_product_media(prof, content, opts, out_dir):
     content["mode"] = mode
 
     if output == "reel":
-        sc = [{"image": shots[0]}, {"image": posters.flat(img, size=size)}]
+        sc = [{"image": shots[0]}]
+        if mode != "ai_variant":
+            sc.append({"image": posters.flat(img, size=size)})
         if len(shots) > 1:
             sc.append({"image": shots[1]})
         texts = [t for t in (content.get("reel_texts") or []) if isinstance(t, str)] + ["", "", ""]
@@ -304,17 +396,31 @@ def _make_product_media(prof, content, opts, out_dir):
         alts.append(f"{prod['name']} by {b['name']}, framed in a home")
     if output == "carousel":
         n = len(media)
-        posters.flat(img).save(out_dir / f"{n + 1:02d}.jpg", quality=93)
-        render.cta_slide(content.get("cta_title") or "Crée le tien", b.get("cta", ""), b, n + 2, n + 2) \
-            .save(out_dir / f"{n + 2:02d}.jpg", quality=93)
-        media += [f"{n + 1:02d}.jpg", f"{n + 2:02d}.jpg"]
-        alts += [prod["name"], b.get("cta", "")]
+        if mode != "ai_variant":  # the flat file shows the template's own city; skip it for personalised variants
+            posters.flat(img).save(out_dir / f"{n + 1:02d}.jpg", quality=93)
+            media.append(f"{n + 1:02d}.jpg")
+            alts.append(prod["name"])
+            n += 1
+        render.cta_slide(content.get("cta_title") or "Crée le tien", b.get("cta", ""), b, n + 1, n + 1) \
+            .save(out_dir / f"{n + 1:02d}.jpg", quality=93)
+        media.append(f"{n + 1:02d}.jpg")
+        alts.append(b.get("cta", ""))
     return media, alts, warnings
 
 
 # ---------------------------------------------------------------- map posters
-def _poster_constraints(opts):
+def _poster_constraints(opts, brand=None):
+    from . import maprender, posters
+
     rules = []
+    if opts.get("subject") != "route" and not opts.get("place") and not opts.get("route_id"):
+        opts["place"] = fresh("city", (brand or {}).get("places") or list(posters.osm.MOROCCO))
+    if opts.get("theme") in (None, "", "auto"):
+        opts["theme"] = fresh("theme", list(maprender.THEMES))
+    if opts.get("layout") in (None, "", "auto"):
+        opts["layout"] = fresh("layout", list(posters.CITY_LAYOUTS if opts.get("subject") != "route" else posters.ROUTE_LAYOUTS))
+    if opts.get("scene") in (None, "", "auto"):
+        opts["scene"] = fresh("mock_scene", list(posters.SCENES))
     if opts.get("subject") == "city" or opts.get("place"):
         rules.append("subject_type must be city" + (f" and place must be {opts['place']}" if opts.get("place") else ""))
     if opts.get("subject") == "route" or opts.get("route_id"):
@@ -362,6 +468,7 @@ def _make_poster_media(prof, content, opts, out_dir):
     else:
         place = osm.find_place(opts.get("place") or content.get("place") or _r.choice(b.get("places") or ["Casablanca"]))
         subject = {"kind": "city", **place, "title": place["name"], "signature": b["name"]}
+        content["place"] = place["name"]
         content["topic"] = content.get("topic") or f"{place['name']} map"
 
     th = opts.get("theme") if opts.get("theme") not in (None, "", "auto") else content.get("theme")

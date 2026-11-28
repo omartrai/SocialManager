@@ -202,6 +202,17 @@ def set_setting(key, value):
                   (key, json.dumps(value)))
 
 
+def recent_picks(key):
+    return (get_setting("recent_picks", {}) or {}).get(key, [])
+
+
+def push_pick(key, value, keep=12):
+    rp = get_setting("recent_picks", {}) or {}
+    lst = [v for v in rp.get(key, []) if v != value] + [value]
+    rp[key] = lst[-keep:]
+    set_setting("recent_picks", rp)
+
+
 def autopilot():
     a = dict(DEFAULT_AUTOPILOT)
     a.update(get_setting("autopilot", {}) or {})

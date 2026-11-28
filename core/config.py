@@ -147,6 +147,9 @@ create their own poster: {{cta}}. Never invent race dates, finishing times or st
 {{products}}
 {{topic_line}}
 Pick the product that best fits the topic, and vary products from post to post.
+The post shows a NEW personalised version of that design (another city, other names, another date and colours),
+so invent realistic Moroccan details: first names for couple posters (e.g. Salma & Amine), a real race of the chosen
+city for race posters, plausible dates in the last two years.
 Describe 2 different photorealistic lifestyle scenes where this framed poster would naturally live in Morocco
 (e.g. a riad living room with zellige and tadelakt, a runner's apartment with the finisher medal on a shelf,
 a couple's bedroom above the bed, a bright Casablanca apartment, a gift being unwrapped).
@@ -204,8 +207,12 @@ SCHEMAS["poster"] = """{
 }"""
 
 SCHEMAS["product"] = """{
-  "topic": "short label, e.g. 'Couple star map - anniversary'",
+  "topic": "short label, e.g. 'Couple star map - Fès anniversary'",
   "product_id": 1,
+  "variant": {"title": "main text printed on the poster (city, race or couple names)",
+              "subtitle": "second line (e.g. 'Là où tout a commencé', race name, country)",
+              "date": "date printed on the poster, e.g. '14 février 2025'",
+              "details": "other short texts on the poster (runner name, time, distance, coordinates), comma separated"},
   "frame": "oak, black, white or walnut",
   "scenes": ["scene 1: room, light, props, where the frame stands or hangs", "scene 2: a different room or moment"],
   "cta_title": "headline for the last carousel slide, max 6 words",
