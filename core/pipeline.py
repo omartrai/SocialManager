@@ -278,11 +278,18 @@ def _make_poster_media(prof, content, opts, out_dir):
     content.update(theme=th, layout=lay, scene=scene, subject_type=kind)
     output = opts.get("output") or "carousel"
     title = subject["title"]
+    room = None
+    if scene == "ai_room" and config.IMAGE_PROVIDER != "none":
+        size = (1080, 1920) if output == "reel" else (1080, 1350)
+        room, warn = images.generate(posters.ai_room_prompt(), size[0], size[1], b)
+        if warn:
+            warnings.append("AI room photo failed, used a drawn room instead. " + warn[:200])
+            room = None
     alts = []
 
     if output == "reel":
         sc = [
-            {"image": posters.mockup(poster, scene, size=(1080, 1920), poster_h_frac=0.5)},
+            {"image": posters.mockup(poster, scene, size=(1080, 1920), poster_h_frac=0.5, background=room)},
             {"image": posters.flat(poster, size=(1080, 1920))},
             {"image": posters.detail(poster, size=(1080, 1920), zoom=0.36)},
         ]
@@ -295,7 +302,7 @@ def _make_poster_media(prof, content, opts, out_dir):
         sc[0]["image"].save(out_dir / "cover.jpg", quality=90)
         return ["video.mp4"], [], warnings
 
-    mock = posters.mockup(poster, scene)
+    mock = posters.mockup(poster, scene, background=room)
     mock.save(out_dir / "01.jpg", quality=93)
     media, alts = ["01.jpg"], [f"{title} map poster by {b['name']}, framed on a wall"]
     if output == "carousel":

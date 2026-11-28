@@ -40,7 +40,7 @@ POLLINATIONS_MODEL = env("POLLINATIONS_MODEL", "flux")
 FAL_KEY = env("FAL_KEY")
 FAL_MODEL = env("FAL_MODEL", "fal-ai/flux/schnell")
 OPENROUTER_API_KEY = env("OPENROUTER_API_KEY", LLM_API_KEY)
-OPENROUTER_IMAGE_MODEL = env("OPENROUTER_IMAGE_MODEL", "google/gemini-2.5-flash-image")
+OPENROUTER_IMAGE_MODEL = env("OPENROUTER_IMAGE_MODEL", "google/gemini-3.1-flash-image")
 
 # Publishing via Postiz public API
 POSTIZ_API_KEY = env("POSTIZ_API_KEY")

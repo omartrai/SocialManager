@@ -50,24 +50,28 @@ def _fal(prompt, w, h, seed):
 
 
 def _openrouter(prompt, w, h, seed):
+    """OpenRouter unified Image API (POST /images); falls back to chat-completions for older models."""
     if not config.OPENROUTER_API_KEY:
         raise ImageError("OPENROUTER_API_KEY not set")
     ar = _aspect(w, h)
-    r = requests.post(
-        "https://openrouter.ai/api/v1/chat/completions",
-        headers={"Authorization": f"Bearer {config.OPENROUTER_API_KEY}", "Content-Type": "application/json"},
-        json={
-            "model": config.OPENROUTER_IMAGE_MODEL,
-            "messages": [{"role": "user", "content": f"Generate an image ({ar} vertical). {prompt}"}],
-            "modalities": ["image", "text"],
-            "image_config": {"aspect_ratio": ar},
-        },
-        timeout=180,
-    )
+    ar = {"108:135": "4:5", "9:16": "9:16", "4:5": "4:5", "3:4": "3:4", "1:1": "1:1", "16:9": "16:9"}.get(ar, "4:5" if h > w else "1:1")
+    hdr = {"Authorization": f"Bearer {config.OPENROUTER_API_KEY}", "Content-Type": "application/json"}
+    r = requests.post("https://openrouter.ai/api/v1/images", headers=hdr, timeout=240,
+                      json={"model": config.OPENROUTER_IMAGE_MODEL, "prompt": prompt, "aspect_ratio": ar})
+    if r.status_code < 400:
+        item = (r.json().get("data") or [{}])[0]
+        if item.get("b64_json"):
+            return Image.open(io.BytesIO(base64.b64decode(item["b64_json"])))
+        if item.get("url"):
+            return Image.open(io.BytesIO(requests.get(item["url"], timeout=120).content))
+    first_err = f"{r.status_code}: {r.text[:200]}"
+    r = requests.post("https://openrouter.ai/api/v1/chat/completions", headers=hdr, timeout=240, json={
+        "model": config.OPENROUTER_IMAGE_MODEL,
+        "messages": [{"role": "user", "content": f"Generate an image ({ar} vertical). {prompt}"}],
+        "modalities": ["image", "text"], "image_config": {"aspect_ratio": ar}})
     if r.status_code >= 400:
-        raise ImageError(f"openrouter {r.status_code}: {r.text[:300]}")
-    msg = r.json()["choices"][0]["message"]
-    imgs = msg.get("images") or []
+        raise ImageError(f"openrouter images {first_err} | chat {r.status_code}: {r.text[:200]}")
+    imgs = r.json()["choices"][0]["message"].get("images") or []
     if not imgs:
         raise ImageError("openrouter returned no image")
     url = imgs[0]["image_url"]["url"]

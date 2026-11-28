@@ -19,11 +19,19 @@ LAYOUTS = {
 }
 ROUTE_LAYOUTS = ("race", "circle", "framed", "band")
 CITY_LAYOUTS = ("classic", "band", "band_bold", "label", "framed", "circle")
+AI_ROOMS = [
+    "bright Scandinavian living room, warm white plaster wall, light oak floor, soft afternoon sunlight with leaf shadows",
+    "Moroccan riad interior, tadelakt lime-plaster wall in warm sand tone, zellige-tiled floor, soft daylight",
+    "minimalist loft, light grey concrete wall, pale wooden floor, diffused window light",
+    "cosy bedroom, beige linen-textured wall, herringbone oak floor, a small plant at the edge, golden hour light",
+    "modern hallway, off-white wall with subtle texture, terracotta tiled floor, natural light",
+]
 SCENES = {
     "sunlit": "Warm white wall with soft window light and leaf shadows, oak frame, light wood floor",
     "tiles": "White vertical tile wall, walnut frame, terracotta floor",
     "concrete": "Grey concrete wall, black frame with white mat, whitewashed planks",
     "gallery": "Plain light wall, thin black frame with white mat, oak floor",
+    "ai_room": "AI-generated photo of a real interior (needs an image AI); poster framed in front of it",
 }
 W, H = 1800, 2400  # poster render size (3:4)
 
@@ -475,10 +483,20 @@ def _frame(poster, style, ph):
     return fr
 
 
-def mockup(poster, scene="sunlit", size=(1080, 1350), seed=None, poster_h_frac=0.6):
+def ai_room_prompt(rng=random):
+    return ("Photorealistic interior photograph, straight-on front view of an EMPTY wall with nothing hanging on it, "
+            f"{rng.choice(AI_ROOMS)}. The floor is visible in the bottom fifth of the image. "
+            "No frames, no posters, no art, no text, no furniture in the centre. Shot on 35mm, high detail.")
+
+
+def mockup(poster, scene="sunlit", size=(1080, 1350), seed=None, poster_h_frac=0.6, background=None):
     seed = seed if seed is not None else random.randint(1, 10**6)
     w, h = size
-    bg, floor_y, frame_style, sun = _scene(scene, w, h, seed)
+    if background is not None:
+        bg = ImageOps.fit(background.convert("RGB"), (w, h), Image.LANCZOS)
+        floor_y, frame_style, sun = int(h * 0.81), random.Random(seed).choice(["oak", "black_mat", "walnut", "black"]), False
+    else:
+        bg, floor_y, frame_style, sun = _scene("sunlit" if scene == "ai_room" else scene, w, h, seed)
     ph = int(h * poster_h_frac)
     fr = _frame(poster, frame_style, ph)
     x = (w - fr.width) // 2
