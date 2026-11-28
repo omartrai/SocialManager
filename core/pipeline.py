@@ -405,7 +405,7 @@ def _make_product_media(prof, content, opts, out_dir):
     if output == "reel":
         sc = [{"image": shots[0]}]
         if mode != "ai_variant":
-            sc.append({"image": posters.flat(img, size=size)})
+            sc.append({"image": posters.flat(img, size=size, bg=b["colors"]["bg"])})
         if len(shots) > 1:
             sc.append({"image": shots[1]})
         texts = [t for t in (content.get("reel_texts") or []) if isinstance(t, str)] + ["", "", ""]
@@ -424,7 +424,7 @@ def _make_product_media(prof, content, opts, out_dir):
     if output == "carousel":
         n = len(media)
         if mode != "ai_variant":  # the flat file shows the template's own city; skip it for personalised variants
-            posters.flat(img).save(out_dir / f"{n + 1:02d}.jpg", quality=93)
+            posters.flat(img, bg=b["colors"]["bg"]).save(out_dir / f"{n + 1:02d}.jpg", quality=93)
             media.append(f"{n + 1:02d}.jpg")
             alts.append(prod["name"])
             n += 1
@@ -528,7 +528,7 @@ def _make_poster_media(prof, content, opts, out_dir):
     if output == "reel":
         sc = [
             {"image": posters.mockup(poster, scene, size=(1080, 1920), poster_h_frac=0.5, background=room)},
-            {"image": posters.flat(poster, size=(1080, 1920))},
+            {"image": posters.flat(poster, size=(1080, 1920), bg=b["colors"]["bg"])},
             {"image": posters.detail(poster, size=(1080, 1920), zoom=0.36)},
         ]
         texts = [t for t in (content.get("reel_texts") or []) if isinstance(t, str)] + ["", "", ""]
@@ -544,7 +544,7 @@ def _make_poster_media(prof, content, opts, out_dir):
     mock.save(out_dir / "01.jpg", quality=93)
     media, alts = ["01.jpg"], [f"{title} map poster by {b['name']}, framed on a wall"]
     if output == "carousel":
-        posters.flat(poster).save(out_dir / "02.jpg", quality=93)
+        posters.flat(poster, bg=b["colors"]["bg"]).save(out_dir / "02.jpg", quality=93)
         posters.detail(poster).save(out_dir / "03.jpg", quality=93)
         render.cta_slide(content.get("cta_title") or "Your place. Your poster.", b.get("cta", ""), b, 4, 4) \
             .save(out_dir / "04.jpg", quality=93)

@@ -61,6 +61,7 @@ def init():
     with conn() as c:
         _seed_noria(c)
         _seed_products(c)
+        _apply_noria_look(c)
 
 
 NORIA_BRAND = {
@@ -83,6 +84,23 @@ def _seed_noria(c):
         if (r["name"] or "").lower().startswith("noria") and not b.get("niche"):
             b.update(NORIA_BRAND)
             c.execute("UPDATE profiles SET brand=? WHERE id=?", (json.dumps(b), r["id"]))
+
+
+NORIA_LOOK = {  # from noriaprints.com (store CSS): sage hero, deep green ink/buttons, Fraunces + Plus Jakarta Sans
+    "colors": {"bg": "#DFE6DF", "accent": "#1F3B33", "text": "#1F3B33"},
+    "font": "noria",
+}
+
+
+def _apply_noria_look(c):
+    if c.execute("SELECT 1 FROM settings WHERE key='noria_look_applied'").fetchone():
+        return
+    for r in c.execute("SELECT id, name, brand FROM profiles").fetchall():
+        if (r["name"] or "").lower().startswith("noria"):
+            b = json.loads(r["brand"] or "{}")
+            b.update(NORIA_LOOK)
+            c.execute("UPDATE profiles SET brand=? WHERE id=?", (json.dumps(b), r["id"]))
+    c.execute("INSERT OR REPLACE INTO settings(key,value) VALUES('noria_look_applied','true')")
 
 
 def _seed_products(c):

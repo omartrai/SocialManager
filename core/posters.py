@@ -515,6 +515,7 @@ def mockup(poster, scene="sunlit", size=(1080, 1350), seed=None, poster_h_frac=0
 
 
 def flat(poster, size=(1080, 1350), bg=(236, 233, 227)):
+    bg = rgb(bg) if isinstance(bg, str) else bg
     w, h = size
     img = Image.new("RGB", (w, h), bg)
     ph = int(h * 0.86)

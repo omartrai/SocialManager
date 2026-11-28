@@ -14,7 +14,25 @@ FAMILIES = {
 }
 
 
+# static-weight families: role -> {weight: file}
+STATIC = {
+    "noria": {
+        "title": {500: "Fraunces_500Medium.ttf", 600: "Fraunces_600SemiBold.ttf", 700: "Fraunces_700Bold.ttf"},
+        "body": {400: "PlusJakartaSans_400Regular.ttf", 500: "PlusJakartaSans_500Medium.ttf",
+                 600: "PlusJakartaSans_600SemiBold.ttf", 700: "PlusJakartaSans_700Bold.ttf",
+                 800: "PlusJakartaSans_800ExtraBold.ttf"},
+    },
+}
+
+
 def font(family, size, weight=700, role="title"):
+    if family in STATIC:
+        files = STATIC[family]["title" if role == "title" else "body"]
+        w = min(files, key=lambda k: abs(k - weight))
+        try:
+            return ImageFont.truetype(str(FONTS_DIR / files[w]), size)
+        except Exception:
+            family = "montserrat"
     head, body = FAMILIES.get(family, FAMILIES["montserrat"])
     path = FONTS_DIR / (head if role == "title" else body)
     try:
@@ -114,12 +132,21 @@ def _footer(img, draw, brand, idx, total, fg, accent, w, h, pad, swipe=False):
         draw.rounded_rectangle((pad, y, pad + int(bar_w * idx / total), y + 6), 3, fill=accent)
 
 
+def on_dark(brand):
+    """Accent colour that stays visible on dark photos: falls back to the light brand colour."""
+    a = rgb(brand["colors"]["accent"])
+    if 0.299 * a[0] + 0.587 * a[1] + 0.114 * a[2] < 110:
+        b = rgb(brand["colors"]["bg"])
+        return b if 0.299 * b[0] + 0.587 * b[1] + 0.114 * b[2] > 150 else (255, 255, 255)
+    return a
+
+
 def cover_slide(photo, title, subtitle, brand, total=0):
     """Hook slide / single feed image: photo background, big title bottom-left."""
     w, h, pad = POST_W, POST_H, 80
     img = shade(photo.resize((w, h)), 0.95, 0.2).convert("RGBA")
     d = ImageDraw.Draw(img)
-    accent = rgb(brand["colors"]["accent"])
+    accent = on_dark(brand)
     tf, tl, tlh = fit(d, title, brand["font"], 800, w - 2 * pad, 560, 112, 56)
     sf, sl, slh = fit(d, subtitle or "", brand["font"], 400, w - 2 * pad, 200, 42, 30, "body", 1.3)
     block = tlh * len(tl) + 40 + (slh * len(sl) if subtitle else 0)
@@ -145,7 +172,7 @@ def text_slide(title, body, brand, idx, total, photo=None):
         from .images import gradient
 
         bg = rgb(c["bg"])
-        img = gradient(w, h, bg, tuple(max(0, int(v * 0.78)) for v in bg))
+        img = gradient(w, h, bg, tuple(max(0, int(v * 0.93)) for v in bg))
     img = img.convert("RGBA")
     d = ImageDraw.Draw(img)
     num_f = font(brand["font"], 150, 900)
@@ -185,7 +212,7 @@ def video_overlay(text, brand, first=False, title=None, text_y=None, handle=True
     w, h = VID_W, VID_H
     img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    accent = rgb(brand["colors"]["accent"])
+    accent = on_dark(brand)
     max_w = 860
     x0 = (w - max_w) // 2 - 30
     if first and title:
