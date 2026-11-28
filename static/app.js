@@ -185,7 +185,8 @@ function renderAutopilot() {
     <td><select class="sProf">${profileOptions(s.profile_id || S.profiles[0]?.id)}</select></td>
     <td><div class="days">${DAYS.map((d, k) => `<span class="${(s.days || []).includes(k) ? "on" : ""}" data-k="${k}">${d.slice(0, 2)}</span>`).join("")}</div></td>
     <td><input type="time" class="sTime" value="${esc(s.time || "10:00")}"></td>
-    <td><select class="sFmt">${["product", "poster", "carousel", "video", "image"].map(f => `<option ${s.format === f ? "selected" : ""}>${f}</option>`).join("")}</select></td>
+    <td><select class="sFmt">${["product", "poster", "carousel", "video", "image"].map(f => `<option ${s.format === f ? "selected" : ""}>${f}</option>`).join("")}</select>
+      <select class="sOut" style="margin-top:6px">${[["carousel", "carousel"], ["single", "single image"], ["reel", "reel"]].map(([v, l]) => `<option value="${v}" ${(s.output || "carousel") === v ? "selected" : ""}>${l}</option>`).join("")}</select></td>
     <td><div class="chips sAcc"></div></td>
     <td><input class="sHint" value="${esc(s.topic_hint || "")}" placeholder="optional"></td>
     <td><button class="btn sm sRun">Run now</button> <button class="btn sm danger sDel">✕</button></td></tr>`).join("")
@@ -201,7 +202,7 @@ function renderAutopilot() {
 function collectSlots() {
   S.autopilot.slots = $$("#slots tr[data-i]").map(tr => ({
     profile_id: +$(".sProf", tr).value, days: $$(".days span.on", tr).map(d => +d.dataset.k), time: $(".sTime", tr).value,
-    format: $(".sFmt", tr).value, accounts: chosen($(".sAcc", tr)), topic_hint: $(".sHint", tr).value,
+    format: $(".sFmt", tr).value, output: $(".sOut", tr).value, accounts: chosen($(".sAcc", tr)), topic_hint: $(".sHint", tr).value,
   }));
 }
 async function saveAp(silent) {

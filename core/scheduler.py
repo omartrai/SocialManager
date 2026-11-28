@@ -17,6 +17,82 @@ def accounts_by_ids(ids):
     return [cache[i] for i in ids or [] if i in cache]
 
 
+AUTONOMOUS_PLAN = {
+    "enabled": True,
+    "auto_approve": True,
+    # one post a day, evenings / lunch (Morocco time); products alternate with real map posters
+    "slots": [
+        {"days": [0, 2, 4], "time": "19:30", "format": "product", "output": "carousel"},
+        {"days": [1, 3], "time": "13:00", "format": "poster", "output": "carousel"},
+        {"days": [5], "time": "18:00", "format": "product", "output": "reel"},
+        {"days": [6], "time": "20:00", "format": "poster", "output": "single"},
+    ],
+}
+
+
+def bootstrap():
+    """One-time autonomy setup + channel sync. Safe to call on every start."""
+    try:
+        sync_channels()
+    except Exception:  # noqa: BLE001
+        log.exception("channel sync failed")
+    if db.get_setting("autonomy_seeded"):
+        return
+    noria = next((p for p in db.list_profiles() if p["name"].lower().startswith("noria")), None)
+    if noria and not (db.get_setting("autopilot", {}) or {}).get("slots"):
+        plan = {**AUTONOMOUS_PLAN, "slots": [{**s, "profile_id": noria["id"], "accounts": [], "topic_hint": ""}
+                                             for s in AUTONOMOUS_PLAN["slots"]]}
+        db.set_setting("autopilot", plan)
+        log.info("autonomous plan enabled for profile %s", noria["name"])
+    db.set_setting("autonomy_seeded", True)
+
+
+def sync_channels():
+    """Refresh Postiz channels; give profiles without channels the ones whose name matches the profile."""
+    from . import postiz
+
+    if not config.POSTIZ_API_KEY:
+        return
+    acc = postiz.list_accounts()
+    db.set_setting("accounts_cache", acc)
+    for prof in db.list_profiles():
+        if prof["accounts"]:
+            continue
+        key = osm_norm(prof["name"])
+        mine = [a for a in acc if key and (key in osm_norm(a["name"]) or osm_norm(a["name"]) in key)]
+        if mine:
+            db.save_profile(prof["id"], accounts=mine)
+            log.info("linked %s -> %s", prof["name"], [a["name"] for a in mine])
+
+
+def osm_norm(s):
+    from .osm import _norm
+
+    return _norm(s)
+
+
+def retry_failures():
+    """Autopilot posts that failed get up to 2 more tries (regenerate or re-publish)."""
+    for p in db.list_posts("failed", limit=30):
+        if p["source"] != "autopilot":
+            continue
+        opts = p["options"] or {}
+        tries = int(opts.get("retries", 0))
+        if tries >= 2:
+            continue
+        opts["retries"] = tries + 1
+        db.update_post(p["id"], options=opts)
+        if (p["error"] or "").startswith("Publish failed") and p["media"]:
+            db.update_post(p["id"], status="scheduled", scheduled_at=db.utcnow(), error=None)
+            log.info("retry publish post %s (%s)", p["id"], tries + 1)
+        elif not (p["error"] or "").startswith("Interrupted during publishing"):
+            try:
+                pipeline.regenerate(p["id"])
+                log.info("retry generation post %s (%s)", p["id"], tries + 1)
+            except ValueError:
+                pass
+
+
 def run_slot(idx, slot, ap, force=False):
     prof = db.get_profile(int(slot.get("profile_id") or 0)) or (db.list_profiles() or [None])[0]
     if not prof:
@@ -70,5 +146,8 @@ def start():
         return
     _sched = BackgroundScheduler(timezone=config.TIMEZONE)
     _sched.add_job(tick, "interval", seconds=30, max_instances=1, coalesce=True, id="tick")
+    _sched.add_job(retry_failures, "interval", minutes=20, max_instances=1, coalesce=True, id="retry")
+    _sched.add_job(sync_channels, "interval", hours=6, max_instances=1, coalesce=True, id="sync")
+    _sched.add_job(bootstrap, "date", run_date=datetime.now(ZoneInfo(config.TIMEZONE)) + timedelta(seconds=15), id="boot")
     _sched.start()
     log.info("scheduler started (tz=%s)", config.TIMEZONE)
