@@ -401,6 +401,32 @@ def _race_focus(brand, opts):
     return None
 
 
+DEFAULT_ROTATION = ["city", "sky", "couple", "race"]
+
+
+def next_kind(brand, prods, allowed=()):
+    """Product types take turns: city map -> star map -> couple -> race -> city map ...
+    (order editable in Brand > 'Product rotation'). During an occasion only its types are used."""
+    have = {x["kind"] for x in prods}
+    order = [k.strip().lower() for k in ((brand or {}).get("rotation") or DEFAULT_ROTATION) if k.strip()]
+    order = [k for k in order if k in have] or sorted(have)
+    if allowed:
+        order = [k for k in order if k in allowed] or order
+    if not order:
+        return None
+    last = (db.recent_picks("product_kind") or [None])[-1]
+    full = [k for k in ((brand or {}).get("rotation") or DEFAULT_ROTATION)]
+    # first type in the rotation that comes after the last posted one
+    if last in full:
+        i = full.index(last)
+        after = full[i + 1:] + full[:i + 1]
+        kind = next((k for k in after if k in order), order[0])
+    else:
+        kind = order[0]
+    db.push_pick("product_kind", kind)
+    return kind
+
+
 def _product_constraints(opts, brand=None):
     from . import events as _events
 
@@ -410,7 +436,8 @@ def _product_constraints(opts, brand=None):
         p = db.get_product(int(opts["product_id"]))
     else:
         kinds = {"race": ("race",), "love": ("couple", "sky"), "gift": ("couple", "sky", "city")}.get(ev["kind"], ()) if ev else ()
-        pool = [x["id"] for x in prods if x["kind"] in kinds]
+        kind = next_kind(brand, prods, kinds)
+        pool = [x["id"] for x in prods if x["kind"] == kind]
         pid = fresh("product", pool or [x["id"] for x in prods])
         p = db.get_product(pid) if pid else None
     places = (brand or {}).get("places") or ["Casablanca", "Rabat", "Fès", "Tanger", "Agadir", "Essaouira"]
@@ -447,6 +474,15 @@ def _scene_prompt(scene, frame):
             "Natural daylight, soft shadows, realistic scale, editorial home-decor photography, no extra text or logos, no website, URL or \'.com\' anywhere.")
 
 
+KIND_PERSONALISE = {
+    "city": "Personalise it for {city}: the map shows {city}'s real streets, coastline and terrain (not the reference city). ",
+    "sky": "Personalise it for {city}: the poster is a star map showing the night sky (constellations, stars, "
+           "maybe the moon) as seen above {city} on the special date - not a street map. ",
+    "couple": "Personalise it for {city}: keep the reference's couple concept (map and/or star map of the place and "
+              "night where they met), showing {city}. ",
+    "race": "Personalise it for {city}: the poster shows the race route through {city}'s streets as a bold line, "
+            "like the reference. ",
+}
 TYPOGRAPHY = [
     "an elegant high-contrast serif (like Playfair Display) for the title, with a refined thin sans-serif for details",
     "a classic Garamond-style serif in widely spaced capitals, with small refined serif details",
@@ -480,8 +516,8 @@ def _variant_prompt(prod, scene, frame, city, palette, variant, brand, lang="fr"
         f"The reference image is a {prod['kind']} poster design by {brand['name']} ({prod['name']}). "
         "Create a photorealistic lifestyle photograph of a NEW poster made with this exact design template: same layout, "
         "composition, proportions, line weights and level of detail as the reference. "
-        f"Personalise it for {city}: the map shows {city}'s streets and coastline/terrain (not the reference city), "
-        f"with a {palette} colour palette. "
+        + KIND_PERSONALISE.get(prod["kind"], KIND_PERSONALISE["city"]).format(city=city)
+        + f"Use a {palette} colour palette. "
         + (f"The ONLY text printed on the poster is: {quoted}. Spell every word exactly as written. " if quoted else "")
         + POSTER_LANG_TEXT.get(lang, "").format(ar=ar or "") + " "
         + f"Typography: {typo or TYPOGRAPHY[0]}, beautifully kerned, premium print quality. "

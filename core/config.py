@@ -75,6 +75,7 @@ DEFAULT_BRAND = {
     "music": True,
     "inspire_from_products": True,
     "default_format": "poster",
+    "rotation": ["city", "sky", "couple", "race"],
     "places": ["Casablanca", "Rabat", "Marrakech", "Fès", "Tanger", "Agadir", "Essaouira", "Chefchaouen", "Meknès",
                "Tétouan", "Ouarzazate", "Oujda", "El Jadida", "Asilah", "Dakhla", "Ifrane", "Kénitra", "Safi",
                "Taghazout", "Mohammedia", "Salé", "Al Hoceïma", "Larache", "Azemmour", "Taroudant"],
