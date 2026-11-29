@@ -121,13 +121,26 @@ def gradient(w, h, c1, c2):
     return Image.composite(bottom, top, mask)
 
 
-def generate(prompt, w, h, brand, seed=None):
-    """Returns (PIL.Image RGB exactly w x h, warning|None). Never raises: falls back to a brand gradient."""
+def generate(prompt, w, h, brand, seed=None, refs=None):
+    """Returns (PIL.Image RGB exactly w x h, warning|None). Never raises: falls back to a brand gradient.
+    refs: optional product images used as style/brand inspiration (fal image-edit model)."""
     seed = seed or random.randint(1, 10_000_000)
     full = prompt  # style suffix is added by the caller from the profile's prompt template
+    err = None
+    if refs and config.FAL_KEY:
+        ar = _aspect(w, h)
+        ar = {"108:135": "4:5", "4:5": "4:5", "9:16": "9:16", "3:4": "3:4", "1:1": "1:1"}.get(ar, "4:5" if h > w else "1:1")
+        inspired = (f"The reference images are {brand['name']} products (personalised map, star-map and race posters). "
+                    "Use them only as inspiration for the visual identity: colour palette, minimal editorial typography, "
+                    "fine map line-work, framing and overall premium feel. Do not copy them. Create this new image: "
+                    f"{prompt}. Photorealistic unless the description says otherwise, no watermarks.")
+        try:
+            img = edit_with_reference(inspired, refs, ar)
+            return ImageOps.fit(img.convert("RGB"), (w, h), Image.LANCZOS), None
+        except Exception as e:  # noqa: BLE001
+            err = f"fal inspired: {e}"
     provider = config.IMAGE_PROVIDER
     fn = PROVIDERS.get(provider)
-    err = None
     if fn:
         for attempt in range(2):
             try:

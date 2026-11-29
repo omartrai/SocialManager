@@ -72,6 +72,7 @@ DEFAULT_BRAND = {
     "avoid": "text, letters, logos, watermarks",
     "voice": TTS_VOICE,
     "music": True,
+    "inspire_from_products": True,
     "default_format": "poster",
     "places": ["Casablanca", "Rabat", "Marrakech", "Fès", "Tanger", "Agadir", "Essaouira", "Chefchaouen", "Meknès",
                "Tétouan", "Ouarzazate", "Oujda", "El Jadida", "Asilah", "Dakhla", "Ifrane", "Kénitra", "Safi",
@@ -120,6 +121,11 @@ Tone of voice: {{tone}}
 Content pillars: {{pillars}}
 Call to action: {{cta}}
 Write ALL text in: {{language}}
+
+What we sell (every post must connect to these products: a city, a love story, a race, a night sky, a gift):
+{{products}}
+Visuals should feature or evoke these posters (framed in homes, gifts, runners, couples, Moroccan cities),
+never generic stock imagery unrelated to them.
 
 Instagram caption rules (2026):
 - The first line is the hook and must land within 125 characters: concrete (a place, a name, a number, a date),

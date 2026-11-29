@@ -76,6 +76,30 @@ def test_prompt(profile, fmt, topic="", prompts=None, opts=None):
     return {"messages": msgs, "output": out}
 
 
+def _inspiration_refs(b, k=2):
+    """2 product designs (rotated) that every AI image of this brand takes its look from."""
+    if not b.get("inspire_from_products", True) or not config.FAL_KEY:
+        return None
+    from PIL import Image
+
+    prods = db.list_products()
+    if not prods:
+        return None
+    ids = []
+    for _ in range(min(k, len(prods))):
+        pid = fresh("inspiration", [p["id"] for p in prods if p["id"] not in ids], avoid=max(1, len(prods) // 2))
+        if pid:
+            ids.append(pid)
+    out = []
+    for pid in ids:
+        p = db.get_product(pid)
+        try:
+            out.append(Image.open(config.PRODUCTS_DIR / p["file"]).convert("RGB"))
+        except Exception:  # noqa: BLE001
+            pass
+    return out or None
+
+
 def _rewrite_caption(body, problems, b):
     out = llm.chat([
         {"role": "system", "content": "You edit Instagram captions. Reply with the caption text only."},
@@ -163,8 +187,10 @@ def _generate(pid):
     warnings, media, alts = [], [], []
     fails = {"n": 0, "last": ""}
 
+    refs = _inspiration_refs(b) if fmt in ("image", "carousel", "video") else None
+
     def img(prompt, w, h):
-        im, warn = images.generate(f"{prompt or content.get('topic', b['name'])}. {suffix}", w, h, b)
+        im, warn = images.generate(f"{prompt or content.get('topic', b['name'])}. {suffix}", w, h, b, refs=refs)
         if warn:
             fails["n"] += 1
             fails["last"] = warn
@@ -494,7 +520,8 @@ def _make_poster_media(prof, content, opts, out_dir):
         content["topic"] = content.get("topic") or route["name"]
     else:
         place = osm.find_place(opts.get("place") or content.get("place") or _r.choice(b.get("places") or ["Casablanca"]))
-        subject = {"kind": "city", **place, "title": place["name"], "signature": b["name"]}
+        subject = {"kind": "city", **place, "title": place["name"], "signature": b["name"],
+                   "tagline": content.get("tagline")}
         content["place"] = place["name"]
         content["topic"] = content.get("topic") or f"{place['name']} map"
 

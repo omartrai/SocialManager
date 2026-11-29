@@ -16,9 +16,10 @@ LAYOUTS = {
     "framed": "Map block on paper, big city name under it with colour swatches",
     "circle": "Round map on a solid background, title and date on top, stats at the bottom",
     "race": "Race/trail sheet: route on a light map, elevation profile and 4 stats",
+    "heart": "City map cut in a heart shape with a red heart pin, spaced title and a love tagline (couples, gifts)",
 }
 ROUTE_LAYOUTS = ("race", "circle", "framed", "band")
-CITY_LAYOUTS = ("classic", "band", "band_bold", "label", "framed", "circle")
+CITY_LAYOUTS = ("classic", "band", "band_bold", "label", "framed", "circle", "heart")
 AI_ROOMS = [
     "bright Scandinavian living room, warm white plaster wall, light oak floor, soft afternoon sunlight with leaf shadows",
     "Moroccan riad interior, tadelakt lime-plaster wall in warm sand tone, zellige-tiled floor, soft daylight",
@@ -352,8 +353,58 @@ def lay_circle(src, th, s, fam):
     return img
 
 
+def _heart_mask(size):
+    """Smooth heart silhouette as an L mask (parametric heart curve)."""
+    n = 400
+    pts = []
+    for i in range(n):
+        t = 2 * math.pi * i / n
+        x = 16 * math.sin(t) ** 3
+        y = 13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t)
+        pts.append((x, -y))
+    xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+    sx, sy = (size * 2 - 8) / (max(xs) - min(xs)), (size * 2 - 8) / (max(ys) - min(ys))
+    big = Image.new("L", (size * 2, size * 2), 0)
+    ImageDraw.Draw(big).polygon([((x - min(xs)) * sx + 4, (y - min(ys)) * sy + 4) for x, y in pts], fill=255)
+    return big.resize((size, size), Image.LANCZOS)
+
+
+def _draw_heart(d, cx, cy, r, color):
+    pts = []
+    for i in range(120):
+        t = 2 * math.pi * i / 120
+        x = 16 * math.sin(t) ** 3
+        y = 13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t)
+        pts.append((cx + x * r / 16, cy - y * r / 16))
+    d.polygon(pts, fill=color)
+
+
+def lay_heart(src, th, s, fam):
+    m, ui = th["map"], th["ui"]
+    paper = "#FFFFFF" if not maprender.is_dark(ui["bg"]) else ui["bg"]
+    ink = ui["text"] if not maprender.is_dark(paper) else "#F2F2F2"
+    img = Image.new("RGB", (W, H), paper)
+    D = int(W * 0.88)
+    x0, y0 = (W - D) // 2, int(H * 0.06)
+    img.paste(src.render(th, D, D), (x0, y0), _heart_mask(D))
+    d = ImageDraw.Draw(img)
+    _draw_heart(d, W / 2, y0 + D * 0.47, W * 0.045, "#C8372D")
+    title, country, _, coords = _meta(s)
+    y = y0 + D + 70
+    f = fit_spaced(d, title, fam, 700, W * 0.86, 150, 0.42)
+    spaced(d, (W / 2, y), title, f, ink, 0.42, "c")
+    y += f.size * 1.3
+    d.line((W / 2 - 220, y, W / 2 + 220, y), fill=ink, width=2)
+    spaced(d, (W / 2, y + 26), country.title() if country.isupper() else country, font(fam, 46, 400, "body"), ink, 0.05, "c")
+    spaced(d, (W / 2, y + 100), coords, font(fam, 32, 400, "body"), ink, 0.08, "c")
+    tag = s.get("tagline") or "Là où tout a commencé"
+    tf = font("gelasio", 64, 400, "title")
+    d.text(((W - d.textlength(tag, font=tf)) / 2, y + 170), tag, font=tf, fill=ink)
+    return img
+
+
 LAYOUT_FN = {"classic": lay_classic, "band": lay_band, "band_bold": lay_band_bold, "label": lay_label,
-             "framed": lay_framed, "circle": lay_circle, "race": lay_race}
+             "framed": lay_framed, "circle": lay_circle, "race": lay_race, "heart": lay_heart}
 
 
 def make_poster(src, subject, theme_id, layout, family="montserrat"):
