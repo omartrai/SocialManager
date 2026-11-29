@@ -111,10 +111,37 @@ function thumb(p) {
 function badge(p) { return `<span class="badge st-${p.status}">${["generating", "publishing"].includes(p.status) ? '<span class="spin"></span> ' : ""}${{ draft: "to review", published: "sent" }[p.status] || p.status}</span>`; }
 function card(p) {
   const when = p.status === "published" ? "Sent " + fmtDate(p.published_at) : p.status === "scheduled" ? "⏰ " + fmtDate(p.scheduled_at) : fmtDate(p.created_at);
-  return `<div class="post" data-id="${p.id}"><div class="thumb" style="background-image:url('${thumb(p)}')">${badge(p)}<span class="badge fmt">${p.format}${p.source === "autopilot" ? " · auto" : ""}</span></div>
+  const busy = ["generating", "publishing"].includes(p.status);
+  return `<div class="post" data-id="${p.id}"><div class="thumb" style="background-image:url('${thumb(p)}')">${badge(p)}<span class="badge fmt">${p.format}${p.source === "autopilot" ? " · auto" : ""}</span>${busy ? "" : `<input type="checkbox" class="pick" title="Select"><button class="del" title="Delete">✕</button>`}</div>
     <div class="meta"><div class="t">${esc(p.topic || "…")}</div><div class="s">${esc(profById(p.profile_id)?.name || "deleted profile")} · ${esc(accIcons(p.accounts) || "no accounts")}</div><div class="s">${esc(when)}</div>${p.error ? `<div class="s st-failed">${esc(p.error).slice(0, 140)}</div>` : ""}</div></div>`;
 }
-function bindCards(el) { $$(".post", el).forEach(c => c.onclick = () => openPost(+c.dataset.id)); }
+function bindCards(el) {
+  $$(".post", el).forEach(c => {
+    c.onclick = () => openPost(+c.dataset.id);
+    const pick = $(".pick", c), del = $(".del", c);
+    if (pick) pick.onclick = e => { e.stopPropagation(); c.classList.toggle("sel", pick.checked); updateBulk(); };
+    if (del) del.onclick = async e => {
+      e.stopPropagation();
+      if (!confirm("Delete this post?")) return;
+      try { await api("/api/posts/" + c.dataset.id, { method: "DELETE" }); c.remove(); toast("Deleted"); updateBulk(); } catch (er) { toast(er.message, true); }
+    };
+  });
+}
+function updateBulk() {
+  const n = $$("#posts .pick:checked").length;
+  $("#qDel").disabled = !n; $("#qDel").textContent = n ? `Delete selected (${n})` : "Delete selected";
+  const all = $$("#posts .pick"); $("#qAll").checked = all.length > 0 && n === all.length;
+}
+$("#qAll").onchange = () => { $$("#posts .pick").forEach(p => { p.checked = $("#qAll").checked; p.closest(".post").classList.toggle("sel", p.checked); }); updateBulk(); };
+$("#qDel").onclick = async () => {
+  const ids = $$("#posts .pick:checked").map(p => +p.closest(".post").dataset.id);
+  if (!ids.length || !confirm(`Delete ${ids.length} post(s)? This cannot be undone.`)) return;
+  try {
+    const r = await api("/api/posts/delete", { method: "POST", body: { ids } });
+    toast(`${r.deleted.length} deleted` + (r.busy.length ? `, ${r.busy.length} busy (try again shortly)` : ""));
+    $("#qAll").checked = false; loadPosts();
+  } catch (e) { toast(e.message, true); }
+};
 function schedulePoll(list) { clearTimeout(poll); if (list.some(p => ["generating", "publishing"].includes(p.status))) poll = setTimeout(refresh, 4000); }
 
 async function loadRecent() {
@@ -129,10 +156,13 @@ $$("#qFilter button").forEach(b => b.onclick = () => { qStatus = b.dataset.s; $$
 $("#qProfile").onchange = () => loadPosts();
 async function loadPosts() {
   const qs = new URLSearchParams(); if (qStatus) qs.set("status", qStatus); if ($("#qProfile").value) qs.set("profile", $("#qProfile").value);
+  const keep = new Set($$("#posts .pick:checked").map(p => p.closest(".post").dataset.id));
   const { posts } = await api("/api/posts?" + qs);
   const list = qStatus === "scheduled" ? posts.sort((a, b) => (a.scheduled_at || "").localeCompare(b.scheduled_at || "")) : posts;
   $("#posts").innerHTML = list.length ? list.map(card).join("") : `<div class="empty">Nothing here.</div>`;
-  bindCards($("#posts")); schedulePoll(list);
+  bindCards($("#posts"));
+  $$("#posts .post").forEach(c => { const pk = $(".pick", c); if (pk && keep.has(c.dataset.id)) { pk.checked = true; c.classList.add("sel"); } });
+  schedulePoll(list); updateBulk();
 }
 const refresh = () => $("#tab-queue").classList.contains("hide") ? loadRecent() : loadPosts();
 

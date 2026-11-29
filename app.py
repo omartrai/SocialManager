@@ -418,6 +418,23 @@ def regen(pid):
     return jsonify(ok=True)
 
 
+@app.post("/api/posts/delete")
+@login_required
+def delete_many():
+    done, busy = [], []
+    for pid in body().get("ids") or []:
+        p = db.get_post(int(pid))
+        if not p:
+            continue
+        if p["status"] in ("generating", "publishing"):
+            busy.append(p["id"])
+            continue
+        db.delete_post(p["id"])
+        shutil.rmtree(config.MEDIA_DIR / f"post_{p['id']}", ignore_errors=True)
+        done.append(p["id"])
+    return jsonify(deleted=done, busy=busy)
+
+
 @app.delete("/api/posts/<int:pid>")
 @login_required
 def delete(pid):

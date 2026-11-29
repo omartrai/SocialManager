@@ -135,3 +135,9 @@ details summary { cursor: pointer } code { font-size: 12px }
 .pcard .auto{aspect-ratio:3/4;display:grid;place-items:center;font-weight:700;color:var(--muted);font-size:12px;text-align:center;padding:6px}
 .pcard .pm{padding:8px;font-size:12px}.pcard .pm b{display:block;margin-bottom:4px}.pcard textarea{min-height:60px;font-size:11px;padding:6px}
 .pcard .x{position:absolute;top:6px;right:6px}
+
+.post .thumb .pick{position:absolute;bottom:10px;left:10px;width:22px;height:22px;accent-color:var(--primary);cursor:pointer}
+.post .thumb .del{position:absolute;bottom:8px;right:8px;width:34px;height:34px;border-radius:8px;border:0;background:rgba(0,0,0,.65);color:#fff;cursor:pointer;opacity:0;transition:.15s;font-size:15px}
+.post:hover .thumb .del{opacity:1}.post .thumb .del:hover{background:var(--bad)}
+.post.sel{border-color:var(--primary)}
+@media (hover:none){.post .thumb .del{opacity:1}}
