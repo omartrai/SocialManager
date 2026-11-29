@@ -104,6 +104,8 @@ PROMPT_VARS = {
     "avoid": "Things to avoid in images",
     "places": "Cities for map posters (Brand tab)",
     "events": "Race calendar with countdowns (Brand tab)",
+    "peaks": "Mountains / peaks for topo posters (Brand tab)",
+    "trails": "Hiking trails & mountain routes (Brand tab)",
     "products": "Product library: id, name, description",
     "routes": "Marathons / trails in the routes library",
     "themes": "Poster colour themes (ids)",
@@ -126,6 +128,7 @@ Write ALL text in: {{language}}
 
 Upcoming races and events (use them for timely posts, never invent dates):
 {{events}}
+Mountains & trails you can talk about (hiking, summits, trail running): {{trails}}
 
 What we sell (every post must connect to these products: a city, a love story, a race, a night sky, a gift):
 {{products}}
@@ -153,6 +156,7 @@ Total narration about {{count}}x5 seconds. Last scene = CTA.""",
     "poster": """Create an Instagram post that showcases one {{name}} map poster.
 Choose ONE subject:
 - a city from: {{places}}
+- or a mountain / peak (topographic poster with contour lines) from: {{peaks}}
 - or a race / trail route from: {{routes}}
 {{topic_line}}
 Pick the colour theme that fits the subject from: {{themes}}
@@ -211,7 +215,8 @@ SCHEMAS = {
 
 SCHEMAS["poster"] = """{
   "topic": "short label, e.g. 'Essaouira city map' or 'Marrakech Marathon'",
-  "subject_type": "city or route",
+  "subject_type": "city, peak or route",
+  "peak": "peak name exactly as listed (when subject_type is peak)",
   "place": "city name exactly as listed (when subject_type is city)",
   "route": "route name exactly as listed (when subject_type is route)",
   "title": "title printed on the poster (usually the city or race name)",

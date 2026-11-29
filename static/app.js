@@ -105,7 +105,7 @@ $$("#fmtSeg button").forEach(b => b.onclick = () => {
   $("#optProduct").classList.toggle("hide", fmt !== "product");
   if (typeof syncStory === "function") { const so = $("#storyOpts"); (fmt === "poster" ? $("#optPoster") : $("#optProduct")).appendChild(so); syncStory(); }
 });
-$("#pzSubject").onchange = () => { const v = $("#pzSubject").value; $("#pzRouteW").classList.toggle("hide", v !== "route"); $("#pzPlaceW").classList.toggle("hide", v === "route"); };
+$("#pzSubject").onchange = () => { const v = $("#pzSubject").value; $("#pzRouteW").classList.toggle("hide", v !== "route"); $("#pzPeakW").classList.toggle("hide", v !== "peak"); $("#pzPlaceW").classList.toggle("hide", v === "route" || v === "peak"); };
 function renderPosterOptions() {
   const po = S.poster_options || { themes: {}, layouts: {}, scenes: {} };
   const opt = (obj, label) => `<option value="auto">AI picks</option>` + Object.entries(obj).map(([k, v]) => `<option value="${esc(k)}">${esc(label ? k : v)}</option>`).join("");
@@ -113,6 +113,7 @@ function renderPosterOptions() {
   $("#pzRoute").innerHTML = (S.routes || []).map(r => `<option value="${r.id}">${esc(r.name)} · ${r.distance_km} km</option>`).join("") || `<option value="">No routes yet: add one in Setup</option>`;
   const p = profById($("#cProfile").value);
   $("#pzPlaces").innerHTML = ((p?.brand.places) || []).map(x => `<option>${esc(x)}</option>`).join("");
+  $("#pzPeaks").innerHTML = ((p?.brand.peaks) || []).map(x => `<option>${esc(String(x).split("|")[0].trim())}</option>`).join("");
 }
 $("#cMode").onchange = e => { $("#cAtWrap").classList.toggle("hide", e.target.value !== "at"); if (e.target.value === "at" && !$("#cAt").value) $("#cAt").value = localInput(); };
 $("#cGo").onclick = async () => {
@@ -121,7 +122,7 @@ $("#cGo").onclick = async () => {
   const body = {
     profile_id: +$("#cProfile").value, format: fmt, topic: $("#cTopic").value, count: +$("#cCount").value || 1, accounts,
     options: fmt === "product" ? { product_id: pickedProduct || "", mode: $("#pdMode").value, output: $("#pdOutput").value, voiceover: false, scenario: $("#stScenario").value, motion: $("#stMotion").value } : fmt === "poster"
-      ? { subject: $("#pzSubject").value, place: $("#pzSubject").value === "route" ? "" : $("#pzPlace").value.trim(), route_id: $("#pzSubject").value === "route" ? $("#pzRoute").value : "",
+      ? { subject: $("#pzSubject").value, place: ["route", "peak"].includes($("#pzSubject").value) ? "" : $("#pzPlace").value.trim(), peak: $("#pzSubject").value === "peak" ? $("#pzPeak").value.trim() : "", route_id: $("#pzSubject").value === "route" ? $("#pzRoute").value : "",
           theme: $("#pzTheme").value, layout: $("#pzLayout").value, scene: $("#pzScene").value, output: $("#pzOutput").value, voiceover: false, scenario: $("#stScenario").value, motion: $("#stMotion").value }
       : { slides: +$("#cSlides").value, scenes: +$("#cScenes").value, carousel_style: $("#cStyle").value, voiceover: $("#cVoice").value === "1" },
     auto_approve: mode !== "review", scheduled_at: mode === "at" ? toIso($("#cAt").value) : null,
@@ -375,7 +376,7 @@ document.addEventListener("click", async e => {
   const r = await api("/api/check-llm").catch(er => ({ ok: false, error: er.message }));
   $("#llmRes").innerHTML = `<div class="note ${r.ok ? "ok" : "bad"}">${r.ok ? "✓ OpenRouter accepted the key" : "✕ Rejected"} · ${esc(r.key || "")}<br><small>${esc(r.body || r.error || "")}</small></div>`;
 });
-const SCENARIOS = { creation: "Creating the poster", delivery: "Delivery & unboxing", home: "Poster at home", gift: "The perfect gift", love: "Love gift / anniversary", runner: "Runner's finish line", new_home: "First thing on the new wall", diaspora: "Home is a map (diaspora)" };
+const SCENARIOS = { creation: "Creating the poster", delivery: "Delivery & unboxing", home: "Poster at home", gift: "The perfect gift", love: "Love gift / anniversary", runner: "Runner's finish line", new_home: "First thing on the new wall", diaspora: "Home is a map (diaspora)", summit: "Summit story (mountains)" };
 $("#stScenario").innerHTML = `<option value="">AI picks (rotates)</option>` + Object.entries(SCENARIOS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
 const syncStory = () => $("#storyOpts").classList.toggle("hide", !((fmt === "product" && $("#pdOutput").value === "story") || (fmt === "poster" && $("#pzOutput").value === "story")));
 $("#pdOutput").addEventListener("change", syncStory); $("#pzOutput").addEventListener("change", syncStory);

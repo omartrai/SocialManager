@@ -63,6 +63,7 @@ def init():
         _seed_products(c)
         _revert_noria_look(c)
         _seed_events(c)
+        _seed_mountains(c)
 
 
 NORIA_BRAND = {
@@ -130,6 +131,59 @@ NORIA_EVENTS = [
 
 
 VALENTINE = "Saint-Valentin | | 14 février | Cadeau couple : carte du lieu de rencontre, ciel étoilé, carte cœur | | love"
+
+
+NORIA_PEAKS = [
+    "Toubkal | 4 167 m | Haut-Atlas | 31.0597,-7.9150",
+    "Ouanoukrim | 4 089 m | Haut-Atlas (Toubkal) | Ouanoukrim",
+    "Ighil M'Goun | 4 071 m | Haut-Atlas central | Ighil Mgoun",
+    "Afella | 4 043 m | Haut-Atlas (Toubkal) | Afella",
+    "Akioud | 4 030 m | Haut-Atlas (Toubkal) | Akioud",
+    "Aksoual | 3 910 m | Haut-Atlas | Aksoual",
+    "Tignousti | 3 819 m | Haut-Atlas central | Tignousti",
+    "Jbel Ayachi | 3 757 m | Haut-Atlas oriental · Midelt | Ayachi",
+    "Azourki | 3 690 m | Haut-Atlas central | Azourki",
+    "Anrhomer | 3 609 m | Haut-Atlas | Anrhomer",
+    "Bou Naceur | 3 356 m | Moyen-Atlas | Bou Naceur",
+    "Bou Iblane | 3 192 m | Moyen-Atlas | Bou Iblane",
+    "Jbel Hebri | 2 104 m | Moyen-Atlas · Ifrane | Hebri",
+    "Michlifen | 2 036 m | Moyen-Atlas · Ifrane | Michlifen",
+    "Tidirhine | 2 456 m | Rif | Tidirhine",
+    "Jbel Lakraa | 2 159 m | Rif · Talassemtane | Lakraa",
+    "Jbel Tisouka | 2 122 m | Rif · Chefchaouen | Tisouka",
+    "Jebel Musa | 851 m | Rif · Détroit de Gibraltar | Jebel Musa",
+    "Siroua | 3 305 m | Anti-Atlas | Siroua",
+    "Amalou n'Mansour | 2 712 m | Jbel Saghro | Amalou n'Mansour",
+    "Jbel El Kest | 2 359 m | Anti-Atlas · Tafraoute | El Kest",
+]
+NORIA_TRAILS = [
+    "Ascension du Toubkal via Imlil (~33 km A/R, 2 jours)", "Tour du Toubkal (circuit)",
+    "Traversée du M'Goun / Vallée des Aït Bouguemez", "Oukaïmeden – Ourika / plateau du Yagour",
+    "Monkey Fingers, Gorges du Dadès", "Boucle des nomades, Gorges du Todra", "Vallée de l'Ounila / Aït Ben Haddou",
+    "Sentier des singes d'Ifrane (7,7 km)", "Lac Aguelmame Sidi Ali", "Cascades d'Ouzoud",
+    "Akchour – Pont de Dieu (14,5 km)", "Chefchaouen – Azilane – Afeska", "Point de vue du Jebel El Kelaa (Chefchaouen)",
+    "Traversée du Jbel Saghro", "Tafraoute – Vallée des Ameln", "Paradise Valley, Agadir (4 km)",
+]
+TRAIL_EVENTS = [
+    "Ultra Trail Atlas Toubkal (UTAT) | Oukaïmeden | Automne (selon éditions) | trail, ultra | ",
+    "Trans Atlas Marathon | Haut-Atlas | Printemps (selon éditions) | trail par étapes | ",
+    "Eco Trail Dakhla | Dakhla | Selon éditions | trail | ",
+    "Tafraoute Trail | Tafraoute | Selon éditions | trail | ",
+]
+
+
+def _seed_mountains(c):
+    if c.execute("SELECT 1 FROM settings WHERE key='mountains_seeded'").fetchone():
+        return
+    for r in c.execute("SELECT id, name, brand FROM profiles").fetchall():
+        if (r["name"] or "").lower().startswith("noria"):
+            b = json.loads(r["brand"] or "{}")
+            b.setdefault("peaks", NORIA_PEAKS)
+            b.setdefault("trails", NORIA_TRAILS)
+            evs = b.get("events") or []
+            b["events"] = evs + [e for e in TRAIL_EVENTS if e.split("|")[0].strip().lower() not in " ".join(evs).lower()]
+            c.execute("UPDATE profiles SET brand=? WHERE id=?", (json.dumps(b), r["id"]))
+    c.execute("INSERT OR REPLACE INTO settings(key,value) VALUES('mountains_seeded','true')")
 
 
 def _seed_events(c):

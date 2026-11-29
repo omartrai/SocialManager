@@ -101,9 +101,16 @@ class MapSource:
             r = subject["radius_km"] * 1000
             self.hw, self.hh = r, r
             fw, fh = r, r * 1.42
-            detail = r <= 3200
+            detail = r <= 3200 or subject["kind"] == "peak"  # peaks: keep footpaths (the trails)
         data, proj, frame = osm.fetch_area(self.lat0, self.lon0, fw, fh, detail=detail)
         self.geo = osm.assemble(data, proj, frame)
+        self.geo["dem"] = None
+        if subject["kind"] == "peak" or (subject["kind"] == "route" and subject["route"].get("kind") == "trail"):
+            from . import dem
+
+            self.geo["dem"] = dem.grid(proj, fw, fh)
+            if self.geo["dem"] is not None and subject["kind"] == "peak":
+                self.geo["peak_xy"] = (0.0, 0.0)
 
     def extent(self, aspect):
         """aspect = w/h of the map area."""
@@ -125,6 +132,8 @@ def _meta(s):
     title = (s.get("title") or s.get("name") or "").upper()
     country = (s.get("country") or "Morocco").upper()
     region = s.get("region") or ""
+    if s.get("kind") == "peak" and region:  # "4 167 M · HAUT-ATLAS · MOROCCO" under the title
+        country, region = f"{region} · {country.title()}".upper(), ""
     return title, country, region, coords_text(s["lat"], s["lon"])
 
 
@@ -177,7 +186,10 @@ def _globe(d, cx, cy, r, lat, lon, col, bg):
 def lay_band_bold(src, th, s, fam):
     m, ui = th["map"], th["ui"]
     band = m["land"] if maprender.is_dark(m["land"]) else ui["text"]
-    fg = ui["bg"] if maprender.is_dark(band) else ui["text"]
+    if maprender.is_dark(band):
+        fg = next((c for c in (ui["bg"], ui["text"]) if not maprender.is_dark(c)), "#F4F1EA")
+    else:
+        fg = ui["text"] if maprender.is_dark(ui["text"]) else "#111111"
     img = Image.new("RGB", (W, H), band)
     mh = int(H * 0.78)
     img.paste(src.render(th, W, mh), (0, 0))
@@ -407,12 +419,17 @@ LAYOUT_FN = {"classic": lay_classic, "band": lay_band, "band_bold": lay_band_bol
              "framed": lay_framed, "circle": lay_circle, "race": lay_race, "heart": lay_heart}
 
 
+PEAK_LAYOUTS = ("classic", "band", "band_bold", "framed", "circle", "label")
+
+
 def make_poster(src, subject, theme_id, layout, family="montserrat"):
     th = maprender.theme(theme_id)
     if subject["kind"] == "route" and layout not in ROUTE_LAYOUTS:
         layout = "race"
     if subject["kind"] == "city" and layout == "race":
         layout = "framed"
+    if subject["kind"] == "peak" and layout not in PEAK_LAYOUTS:
+        layout = "classic"
     return LAYOUT_FN.get(layout, lay_classic)(src, th, subject, family), layout
 
 

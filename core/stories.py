@@ -3,6 +3,20 @@ Each shot = image prompt (fal image-edit keeps the poster from the reference, an
 and place consistent) + an optional motion prompt (fal image-to-video)."""
 
 SCENARIOS = {
+    "summit": {
+        "label": "Summit story (mountains)",
+        "story": "a hiker climbs a Moroccan Atlas peak at dawn, reaches the summit, then the peak's topo poster hangs at home",
+        "shots": [
+            ("a hiker with a backpack walking out of a Berber village (Imlil style) at dawn, terraced fields, "
+             "snowy High Atlas peaks behind, blue hour light", "the hiker walks away up the mule path, slow follow shot"),
+            ("hiker on a rocky ridge above the clouds, sunrise warming the Atlas mountains, wide cinematic shot",
+             "slow pan along the ridge, clouds drifting"),
+            ("hiker at the summit with arms raised next to a metal summit marker, sea of clouds below, golden light",
+             "the hiker raises their arms, wind in the jacket"),
+            ("the framed topographic poster of that peak hanging in a cosy living room, a pair of hiking boots and a "
+             "backpack resting below it, warm evening light", "slow dolly in toward the poster"),
+        ],
+    },
     "creation": {
         "label": "Creating the poster",
         "story": "someone designs their personalised poster online, it gets printed and framed, then hung at home",

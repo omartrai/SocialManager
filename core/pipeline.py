@@ -38,6 +38,8 @@ def prompt_vars(profile, fmt, topic, count):
     from . import events as _events
 
     v["places"] = ", ".join(b.get("places") or [])
+    v["peaks"] = ", ".join(pk["name"] for pk in parse_peaks(b)) or "(none)"
+    v["trails"] = "; ".join(b.get("trails") or []) or "(none)"
     v["events"] = _events.describe(b)
     v["products"] = "\n".join(f"{p['id']}: {p['name']} — {p['description']}" for p in db.list_products()) or "(empty)"
     routes = db.list_routes()
@@ -84,7 +86,7 @@ def _make_story(ref, prof, content, opts, out_dir):
     from . import posters, stories
 
     b = prof["brand"]
-    key = opts.get("_scenario") or fresh("scenario", list(stories.SCENARIOS))
+    key = opts.get("_scenario") or fresh("scenario", [k for k in stories.SCENARIOS if k != "summit"])
     sc = stories.SCENARIOS[key]
     motion = opts.get("motion") or "first"  # none | first | all
     texts = [t for t in (content.get("story_texts") or []) if isinstance(t, str)] + [""] * 4
@@ -218,7 +220,12 @@ def _generate(pid):
     if opts.get("output") == "story" and fmt in ("product", "poster"):
         from . import stories
 
-        key = opts.get("scenario") if opts.get("scenario") in stories.SCENARIOS else fresh("scenario", list(stories.SCENARIOS))
+        if opts.get("scenario") in stories.SCENARIOS:
+            key = opts["scenario"]
+        elif opts.get("subject") == "peak":
+            key = fresh("scenario_peak", ["summit", "summit", "home", "gift"], avoid=1)
+        else:
+            key = fresh("scenario", [k for k in stories.SCENARIOS if k != "summit"])
         opts["_scenario"] = key
         extra += "\n\n" + stories.story_instruction(key)
     msgs, pr, v = build_messages(prof, fmt, topic, n, extra=extra)
@@ -546,10 +553,47 @@ def _make_product_media(prof, content, opts, out_dir):
 
 
 # ---------------------------------------------------------------- map posters
+def parse_peaks(brand):
+    """Brand 'peaks' lines: Name | elevation | range | Nominatim query or 'lat,lon'."""
+    out = []
+    for line in (brand or {}).get("peaks") or []:
+        f = [x.strip() for x in str(line).split("|")] + ["", "", "", ""]
+        if not f[0]:
+            continue
+        pk = {"name": f[0], "elevation": f[1], "range": f[2], "query": f[3] or f[0]}
+        m = re.fullmatch(r"(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)", f[3])
+        if m:
+            pk["lat"], pk["lon"] = float(m[1]), float(m[2])
+        out.append(pk)
+    return out
+
+
+TOPO_THEMES = ["topo_cream", "sage", "emerald", "sandstone", "terracotta", "noir", "navy_ink", "carrara", "midnight_blue"]
+
+
 def _poster_constraints(opts, brand=None):
     from . import maprender, posters
 
     rules = []
+    peaks = parse_peaks(brand)
+    if opts.get("subject") in (None, "", "auto") and not opts.get("place") and not opts.get("route_id") and peaks:
+        # about 1 post in 3 is a mountain topo poster
+        if fresh("poster_subject", ["city", "city", "peak"], avoid=1) == "peak":
+            opts["subject"] = "peak"
+    if opts.get("subject") == "peak":
+        names = [pk["name"] for pk in peaks] or ["Toubkal"]
+        if not opts.get("peak"):
+            opts["peak"] = fresh("peak", names)
+        if opts.get("theme") in (None, "", "auto"):
+            opts["theme"] = fresh("theme", [t for t in TOPO_THEMES if t in maprender.THEMES] or list(maprender.THEMES))
+        if opts.get("layout") in (None, "", "auto"):
+            opts["layout"] = fresh("layout", list(posters.PEAK_LAYOUTS))
+        if opts.get("scene") in (None, "", "auto"):
+            opts["scene"] = fresh("mock_scene", list(posters.SCENES))
+        rules.append(f"subject_type must be peak and peak must be {opts['peak']}")
+        for k in ("theme", "layout", "scene"):
+            rules.append(f"{k} must be {opts[k]}")
+        return "Constraints: " + "; ".join(rules) + "."
     ev = _race_focus(brand, opts) if opts.get("subject") != "route" else None
     if ev:
         if ev.get("city") and ev["city"] not in ("—", "-"):
@@ -594,8 +638,9 @@ def _make_poster_media(prof, content, opts, out_dir):
 
     b = prof["brand"]
     warnings = []
-    kind = (opts.get("subject") if opts.get("subject") in ("city", "route") else None) or \
-        ("route" if str(content.get("subject_type", "")).lower().startswith("route") else "city")
+    st = str(content.get("subject_type", "")).lower()
+    kind = (opts.get("subject") if opts.get("subject") in ("city", "route", "peak") else None) or \
+        ("route" if st.startswith("route") else "peak" if st.startswith(("peak", "mountain")) else "city")
     route = _pick_route(content, opts) if kind == "route" else None
     if kind == "route" and not route:
         warnings.append("No route in the library yet, so this is a city poster. Add marathons/trails in Setup.")
@@ -609,6 +654,20 @@ def _make_poster_media(prof, content, opts, out_dir):
                    "route": {"name": route["name"], "points": route["points"], "distance_km": route["distance_km"],
                              "gain_m": route["gain_m"], "time": route.get("time") or "", "date": route.get("date") or ""}}
         content["topic"] = content.get("topic") or route["name"]
+    elif kind == "peak":
+        peaks = parse_peaks(b) or [{"name": "Toubkal", "elevation": "4 167 m", "range": "Haut-Atlas", "query": "Toubkal"}]
+        want = (opts.get("peak") or content.get("peak") or "").strip().lower()
+        pk = next((x for x in peaks if want and (x["name"].lower() == want or want in x["name"].lower())), None) or _r.choice(peaks)
+        if "lat" in pk:
+            loc = {"lat": pk["lat"], "lon": pk["lon"]}
+        else:
+            loc = osm.find_peak(pk["name"], pk["query"])
+        region = " · ".join(x for x in (pk["elevation"], pk["range"]) if x)
+        subject = {"kind": "peak", "lat": loc["lat"], "lon": loc["lon"], "radius_km": 3.5, "country": "Morocco",
+                   "name": pk["name"], "title": pk["name"], "region": region, "signature": b["name"],
+                   "tagline": content.get("tagline")}
+        content["peak"] = pk["name"]
+        content["topic"] = content.get("topic") or f"{pk['name']} topo map"
     else:
         place = osm.find_place(opts.get("place") or content.get("place") or _r.choice(b.get("places") or ["Casablanca"]))
         subject = {"kind": "city", **place, "title": place["name"], "signature": b["name"],
@@ -619,9 +678,10 @@ def _make_poster_media(prof, content, opts, out_dir):
     th = opts.get("theme") if opts.get("theme") not in (None, "", "auto") else content.get("theme")
     if th not in maprender.THEMES:
         th = _r.choice(["carrara", "sage", "ocean", "navy_ink", "sandstone", "terracotta", "midnight_blue", "noir"] if kind == "city"
+                       else [t for t in TOPO_THEMES if t in maprender.THEMES] if kind == "peak"
                        else ["race_white", "race_grey", "topo_cream", "race_stone"])
     lay = opts.get("layout") if opts.get("layout") not in (None, "", "auto") else content.get("layout")
-    allowed = posters.ROUTE_LAYOUTS if kind == "route" else posters.CITY_LAYOUTS
+    allowed = posters.ROUTE_LAYOUTS if kind == "route" else posters.PEAK_LAYOUTS if kind == "peak" else posters.CITY_LAYOUTS
     if lay not in allowed:
         lay = _r.choice(allowed)
     scene = opts.get("scene") if opts.get("scene") not in (None, "", "auto") else content.get("scene")

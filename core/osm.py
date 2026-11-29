@@ -112,6 +112,21 @@ def find_place(name):
             "region": addr.get("state") or addr.get("region") or "", "country": addr.get("country") or ""}
 
 
+def find_peak(name, query=None):
+    """Peak / natural site in Morocco via Nominatim. Returns place dict (kind peak)."""
+    q = (query or name).strip()
+    for qq in (q, f"Jbel {q}", f"Jebel {q}"):
+        r = requests.get("https://nominatim.openstreetmap.org/search", headers=UA, timeout=30,
+                         params={"q": qq, "format": "json", "limit": 3, "countrycodes": "ma", "accept-language": "fr"})
+        res = r.json() if r.status_code == 200 else []
+        res = sorted(res, key=lambda d: d.get("type") != "peak")
+        if res:
+            d = res[0]
+            return {"name": name, "lat": float(d["lat"]), "lon": float(d["lon"]), "radius_km": 3.5, "country": "Morocco"}
+        time.sleep(1.1)  # Nominatim: max 1 request per second
+    raise OSMError(f"Peak not found: {name}")
+
+
 def _norm(s):
     import unicodedata
 

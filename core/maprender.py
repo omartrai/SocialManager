@@ -70,7 +70,20 @@ def render(geo, extent, th, px_w, px_h, route_xy=None, route_col=None, faded=Fal
     polys(geo.get("sea", []), m["water"], 2)
     polys(geo.get("water", []), m["water"], 3)
 
-    ww = [l for l, kind in geo.get("waterways", []) if kind in ("river", "canal")]
+    if geo.get("dem") is not None:
+        from .dem import levels
+
+        X, Y, Z = geo["dem"]
+        lv, major = levels(Z)
+        ccol = th["ui"]["text"]  # contrast with the land colour on light and dark themes
+        minor = [l for l in lv if l % major]
+        majr = [l for l in lv if not l % major]
+        if minor:
+            ax.contour(X, Y, Z, levels=minor, colors=ccol, linewidths=0.6 * k, alpha=0.28, zorder=2.5)
+        if majr:
+            ax.contour(X, Y, Z, levels=majr, colors=ccol, linewidths=1.3 * k, alpha=0.55, zorder=2.6)
+
+    ww = [l for l, kind in geo.get("waterways", []) if kind in ("river", "canal", "stream")]
     if ww:
         ax.add_collection(LineCollection(ww, colors=m.get("waterway", m["water"]), linewidths=2.2 * k, zorder=3,
                                          capstyle="round"))
@@ -83,6 +96,11 @@ def render(geo, extent, th, px_w, px_h, route_xy=None, route_col=None, faded=Fal
         if lines:
             ax.add_collection(LineCollection(lines, colors=m["roads"][cls], linewidths=WIDTHS[cls] * k,
                                              zorder=5 + z, capstyle="round", joinstyle="round"))
+
+    if geo.get("peak_xy"):
+        px, py = geo["peak_xy"]
+        ax.scatter([px], [py], marker="^", s=(40 * k) ** 2, color=th["ui"]["text"], edgecolors=m["land"],
+                   linewidths=2 * k, zorder=23)
 
     if route_xy and len(route_xy) > 1:
         col = route_col or route_color(th)

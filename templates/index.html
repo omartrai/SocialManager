@@ -51,7 +51,8 @@
         </div>
         <div id="optPoster">
           <div class="grid g3">
-            <div class="field"><label>Subject</label><select id="pzSubject"><option value="auto">AI picks</option><option value="city">City</option><option value="route">Marathon / trail</option></select></div>
+            <div class="field"><label>Subject</label><select id="pzSubject"><option value="auto">AI picks</option><option value="city">City</option><option value="peak">Mountain / peak</option><option value="route">Marathon / trail</option></select></div>
+            <div class="field hide" id="pzPeakW"><label>Peak <span class="muted">(optional)</span></label><input id="pzPeak" list="pzPeaks" placeholder="AI picks from your peaks"><datalist id="pzPeaks"></datalist></div>
             <div class="field" id="pzPlaceW"><label>City <span class="muted">(optional)</span></label><input id="pzPlace" list="pzPlaces" placeholder="AI picks from your places"><datalist id="pzPlaces"></datalist></div>
             <div class="field hide" id="pzRouteW"><label>Route</label><select id="pzRoute"></select></div>
           </div>
@@ -148,6 +149,8 @@
           <div class="field"><label>Default post format</label><select data-b="default_format"><option value="product">Product (from library)</option><option value="poster">Map poster</option><option value="carousel">AI carousel</option><option value="video">AI reel</option><option value="image">AI image</option></select></div>
           <div class="field"><label>Races &amp; occasions (one per line: Name | City | Date | Details | URL | kind)</label><textarea data-b="events" data-list="1" rows="5" placeholder="Marathon International de Marrakech | Marrakech | 31 janvier 2027 | 42,2 km, 21,1 km | https://…"></textarea><small class="muted">Kinds: race (60 days before → 10 after), love / gift (30 days before → day after). Every other auto post is about the nearest one. "14 février" without a year repeats every year; vague dates ("Automne") are mentioned but never counted down.</small></div>
           <div class="field"><label>Places for map posters (one per line)</label><textarea data-b="places" data-list="1" rows="4"></textarea></div>
+          <div class="field"><label>Mountains / peaks for topo posters <span class="muted">(Name | elevation | range | search name or lat,lon)</span></label><textarea data-b="peaks" data-list="1" rows="5"></textarea></div>
+          <div class="field"><label>Trails &amp; hikes <span class="muted">(one per line, used in captions)</span></label><textarea data-b="trails" data-list="1" rows="4"></textarea></div>
           <div class="field"><label>Content pillars (one per line)</label><textarea data-b="pillars" data-list="1"></textarea></div>
           <div class="grid g2">
             <div class="field"><label>Call to action</label><input data-b="cta"></div>
