@@ -382,7 +382,7 @@ def _events_angle(ev):
 
 
 def _race_focus(brand, opts):
-    """When a race is near, every other autopilot/auto post is about it (manual choices win)."""
+    """When a race or occasion is near, every other auto post is about it (manual choices win)."""
     from . import events as _events
 
     ev = _events.active(brand or {})
@@ -402,15 +402,16 @@ def _product_constraints(opts, brand=None):
     if opts.get("product_id"):
         p = db.get_product(int(opts["product_id"]))
     else:
-        pool = [x["id"] for x in prods if x["kind"] == "race"] if ev else []
+        kinds = {"race": ("race",), "love": ("couple", "sky"), "gift": ("couple", "sky", "city")}.get(ev["kind"], ()) if ev else ()
+        pool = [x["id"] for x in prods if x["kind"] in kinds]
         pid = fresh("product", pool or [x["id"] for x in prods])
         p = db.get_product(pid) if pid else None
     places = (brand or {}).get("places") or ["Casablanca", "Rabat", "Fès", "Tanger", "Agadir", "Essaouira"]
     if ev and opts.get("output") == "story" and not opts.get("scenario"):
-        opts["scenario"] = "runner"
+        opts["scenario"] = {"race": "runner", "love": "love", "gift": "gift"}.get(ev["kind"], "gift")
     opts["_pick"] = {
         "product_id": p["id"] if p else None,
-        "city": opts.get("city") or (ev["city"] if ev else fresh("city", places)),
+        "city": opts.get("city") or (ev["city"] if ev and ev.get("city") and ev["city"] not in ("—", "-") else fresh("city", places)),
         "palette": fresh("palette", PALETTES),
         "rooms": [fresh("room", ROOMS), fresh("room", ROOMS)],
         "frame": fresh("frame", FRAMES_LIST, avoid=2),
@@ -551,7 +552,10 @@ def _poster_constraints(opts, brand=None):
     rules = []
     ev = _race_focus(brand, opts) if opts.get("subject") != "route" else None
     if ev:
-        opts["place"] = ev["city"]
+        if ev.get("city") and ev["city"] not in ("—", "-"):
+            opts["place"] = ev["city"]
+        if ev["kind"] == "love" and opts.get("layout") in (None, "", "auto"):
+            opts["layout"] = "heart"
         rules.append(_events_angle(ev))
     if opts.get("subject") != "route" and not opts.get("place") and not opts.get("route_id"):
         opts["place"] = fresh("city", (brand or {}).get("places") or list(posters.osm.MOROCCO))

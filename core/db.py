@@ -129,7 +129,19 @@ NORIA_EVENTS = [
 ]
 
 
+VALENTINE = "Saint-Valentin | | 14 février | Cadeau couple : carte du lieu de rencontre, ciel étoilé, carte cœur | | love"
+
+
 def _seed_events(c):
+    if not c.execute("SELECT 1 FROM settings WHERE key='valentine_seeded'").fetchone():
+        for r in c.execute("SELECT id, name, brand FROM profiles").fetchall():
+            if (r["name"] or "").lower().startswith("noria"):
+                b = json.loads(r["brand"] or "{}")
+                evs = b.get("events") or list(NORIA_EVENTS)
+                if not any("valentin" in e.lower() for e in evs):
+                    b["events"] = evs + [VALENTINE]
+                    c.execute("UPDATE profiles SET brand=? WHERE id=?", (json.dumps(b), r["id"]))
+        c.execute("INSERT OR REPLACE INTO settings(key,value) VALUES('valentine_seeded','true')")
     if c.execute("SELECT 1 FROM settings WHERE key='events_seeded'").fetchone():
         return
     for r in c.execute("SELECT id, name, brand FROM profiles").fetchall():
