@@ -76,6 +76,52 @@ def test_prompt(profile, fmt, topic="", prompts=None, opts=None):
     return {"messages": msgs, "output": out}
 
 
+def _make_story(ref, prof, content, opts, out_dir):
+    """4-shot story reel around one poster image (product file or rendered map poster)."""
+    from . import posters, stories
+
+    b = prof["brand"]
+    key = opts.get("_scenario") or fresh("scenario", list(stories.SCENARIOS))
+    sc = stories.SCENARIOS[key]
+    motion = opts.get("motion") or "first"  # none | first | all
+    texts = [t for t in (content.get("story_texts") or []) if isinstance(t, str)] + [""] * 4
+    warnings, scenes, prev = [], [], None
+    for i, (shot, move) in enumerate(sc["shots"]):
+        img = None
+        try:
+            refs = [ref] + ([prev] if prev is not None else [])
+            img = images.edit_with_reference(stories.shot_prompt(shot, b["name"]), refs, "9:16")
+            from PIL import Image, ImageOps
+
+            img = ImageOps.fit(img, (1080, 1920), Image.LANCZOS)
+            prev = img
+        except Exception as e:  # noqa: BLE001
+            if not warnings:
+                warnings.append(f"AI story shot failed, used a mockup instead ({str(e)[:150]})")
+            img = posters.mockup(ref, ["sunlit", "tiles", "gallery", "concrete"][i % 4], size=(1080, 1920),
+                                 poster_h_frac=0.5)
+        scene = {"image": img, "text": texts[i], "narration": texts[i], "no_handle": True}
+        if motion == "all" or (motion == "first" and i == 0):
+            try:
+                scene["clip"] = images.animate(img, f"{move}. Keep the framed poster's artwork unchanged.",
+                                               out_dir / f"clip{i}.mp4")
+            except Exception as e:  # noqa: BLE001
+                warnings.append(f"Motion clip {i + 1} failed, used a slow zoom instead ({str(e)[:120]})")
+        scenes.append(scene)
+    title = (content.get("hook_scores") or [{}])[0].get("on_screen") if content.get("hook_scores") else None
+    music = video.pick_music(config.MUSIC_DIR) if b.get("music") else None
+    _, vw = video.build(scenes, b, out_dir / "video.mp4", voiceover=bool(opts.get("voiceover")), music_path=music,
+                        title=title)
+    scenes[0]["image"].save(out_dir / "cover.jpg", quality=90)
+    for f in out_dir.glob("clip*.mp4"):
+        f.unlink(missing_ok=True)
+    content.update(scenario=key, scenario_label=sc["label"])
+    content["topic"] = f"{sc['label']} · {content.get('topic') or ''}".strip(" ·")
+    if not music and not opts.get("voiceover"):
+        warnings.append("No music in the library, so this reel is silent. Add tracks in Setup → Music library.")
+    return ["video.mp4"], [], warnings + vw
+
+
 def _inspiration_refs(b, k=2):
     """2 product designs (rotated) that every AI image of this brand takes its look from."""
     if not b.get("inspire_from_products", True) or not config.FAL_KEY:
@@ -163,9 +209,15 @@ def _generate(pid):
     n = _count(fmt, opts)
     topic = (opts.get("topic_hint") or p["topic"] or "").strip()
     extra = _poster_constraints(opts, b) if fmt == "poster" else _product_constraints(opts, b) if fmt == "product" else ""
-    wants_reel = fmt == "video" or opts.get("output") == "reel"
+    wants_reel = fmt == "video" or opts.get("output") in ("reel", "story")
     if wants_reel:
         extra = (extra + "\n\n" if extra else "") + quality.hook_instruction()
+    if opts.get("output") == "story" and fmt in ("product", "poster"):
+        from . import stories
+
+        key = opts.get("scenario") if opts.get("scenario") in stories.SCENARIOS else fresh("scenario", list(stories.SCENARIOS))
+        opts["_scenario"] = key
+        extra += "\n\n" + stories.story_instruction(key)
     msgs, pr, v = build_messages(prof, fmt, topic, n, extra=extra)
     content = llm.chat_json(msgs, required_keys=REQUIRED[fmt])
     if wants_reel:
@@ -393,6 +445,8 @@ def _make_product_media(prof, content, opts, out_dir):
     llm_scenes = [s for s in (content.get("scenes") or []) if isinstance(s, str) and s.strip()]
     scenes = [f"{rooms[i]}. {llm_scenes[i]}" if i < len(llm_scenes) else rooms[i] for i in range(2)]
     output = opts.get("output") or "carousel"
+    if output == "story":
+        return _make_story(img, prof, content, opts, out_dir)
     mode = opts.get("mode") or ("ai_variant" if config.FAL_KEY else "exact")
     variant = content.get("variant") if isinstance(content.get("variant"), dict) else {}
     city = pk.get("city") or ""
@@ -542,6 +596,8 @@ def _make_poster_media(prof, content, opts, out_dir):
     poster.save(out_dir / "poster.png", optimize=True)
     content.update(theme=th, layout=lay, scene=scene, subject_type=kind)
     output = opts.get("output") or "carousel"
+    if output == "story":
+        return _make_story(poster, prof, content, opts, out_dir)
     title = subject["title"]
     room = None
     if scene == "ai_room" and config.IMAGE_PROVIDER != "none":

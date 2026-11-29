@@ -52,6 +52,17 @@ def _scene(bg, overlay, audio, dur, out, zoom_in):
     ])
 
 
+def _clip_scene(clip, overlay, audio, dur, out):
+    vf = (f"[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps={FPS},setsar=1,"
+          f"tpad=stop_mode=clone:stop_duration=10[bg];[bg][1:v]overlay=0:0,format=yuv420p[v];"
+          f"[2:a]aresample=44100,aformat=channel_layouts=stereo,apad[a]")
+    audio_in = ["-i", str(audio)] if audio else ["-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo"]
+    run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(clip), "-i", str(overlay), *audio_in,
+         "-filter_complex", vf, "-map", "[v]", "-map", "[a]", "-t", f"{dur:.3f}", "-r", str(FPS),
+         "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p",
+         "-c:a", "aac", "-b:a", "160k", "-ar", "44100", "-ac", "2", str(out)])
+
+
 def build(scenes, brand, out_path, voiceover=True, music_path=None, title=None):
     """scenes: list of {image: PIL.Image(1080x1920), text, narration}. Returns (path, warnings)."""
     warnings = []
@@ -60,7 +71,8 @@ def build(scenes, brand, out_path, voiceover=True, music_path=None, title=None):
         parts = []
         for i, sc in enumerate(scenes):
             bg = tmp / f"bg{i}.jpg"
-            sc["image"].save(bg, quality=92)
+            if sc.get("image") is not None:
+                sc["image"].save(bg, quality=92)
             ov = tmp / f"ov{i}.png"
             render.video_overlay(sc.get("text", ""), brand, first=(i == 0), title=title, text_y=sc.get("text_y"),
                                  handle=not sc.get("no_handle")).save(ov)
@@ -77,7 +89,12 @@ def build(scenes, brand, out_path, voiceover=True, music_path=None, title=None):
                     if not warnings:
                         warnings.append(f"Voiceover failed, so the video has music only or no sound ({str(e)[:160]})")
             out = tmp / f"s{i}.mp4"
-            _scene(bg, ov, audio, dur, out, zoom_in=(i % 2 == 0))
+            if sc.get("clip"):
+                if not audio:
+                    dur = min(max(duration(sc["clip"]), 2.5), 6.0)
+                _clip_scene(sc["clip"], ov, audio, dur, out)
+            else:
+                _scene(bg, ov, audio, dur, out, zoom_in=(i % 2 == 0))
             parts.append(out)
 
         lst = tmp / "list.txt"

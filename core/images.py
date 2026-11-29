@@ -111,6 +111,40 @@ def edit_with_reference(prompt, refs, aspect="4:5"):
     return Image.open(io.BytesIO(requests.get(url, timeout=120).content)).convert("RGB")
 
 
+def animate(img, prompt, out_path, duration="5"):
+    """fal image-to-video (Kling by default) through the queue API. Writes an mp4, returns its path. Raises ImageError."""
+    if not config.FAL_KEY:
+        raise ImageError("FAL_KEY not set")
+    h = {"Authorization": f"Key {config.FAL_KEY}", "Content-Type": "application/json"}
+    body = {"prompt": prompt, "image_url": _data_uri(img, 1280), "duration": duration,
+            "negative_prompt": "blur, distortion, warped text, morphing poster, low quality"}
+    r = requests.post(f"https://queue.fal.run/{config.FAL_VIDEO_MODEL}", headers=h, json=body, timeout=60)
+    if r.status_code == 422 and "start_image_url" in r.text:
+        body["start_image_url"] = body.pop("image_url")
+        r = requests.post(f"https://queue.fal.run/{config.FAL_VIDEO_MODEL}", headers=h, json=body, timeout=60)
+    if r.status_code >= 400:
+        raise ImageError(f"fal video submit {r.status_code}: {r.text[:300]}")
+    job = r.json()
+    status_url, result_url = job.get("status_url"), job.get("response_url")
+    deadline = time.time() + 600
+    while time.time() < deadline:
+        st = requests.get(status_url, headers=h, timeout=30).json()
+        if st.get("status") == "COMPLETED":
+            break
+        if st.get("status") in ("FAILED", "ERROR"):
+            raise ImageError(f"fal video failed: {str(st)[:300]}")
+        time.sleep(6)
+    else:
+        raise ImageError("fal video timed out")
+    res = requests.get(result_url, headers=h, timeout=60).json()
+    url = (res.get("video") or {}).get("url")
+    if not url:
+        raise ImageError(f"fal video returned no file: {str(res)[:200]}")
+    with open(out_path, "wb") as f:
+        f.write(requests.get(url, timeout=300).content)
+    return out_path
+
+
 PROVIDERS = {"pollinations": _pollinations, "fal": _fal, "openrouter": _openrouter}
 
 

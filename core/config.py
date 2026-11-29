@@ -40,6 +40,7 @@ POLLINATIONS_TOKEN = env("POLLINATIONS_TOKEN")
 POLLINATIONS_MODEL = env("POLLINATIONS_MODEL", "flux")
 FAL_KEY = env("FAL_KEY")
 FAL_MODEL = env("FAL_MODEL", "fal-ai/flux/schnell")
+FAL_VIDEO_MODEL = env("FAL_VIDEO_MODEL", "fal-ai/kling-video/v2.5-turbo/standard/image-to-video")
 FAL_EDIT_MODEL = env("FAL_EDIT_MODEL", "fal-ai/nano-banana-2/edit")  # stages real product photos
 OPENROUTER_API_KEY = env("OPENROUTER_API_KEY", LLM_API_KEY)
 OPENROUTER_IMAGE_MODEL = env("OPENROUTER_IMAGE_MODEL", "google/gemini-3.1-flash-image")

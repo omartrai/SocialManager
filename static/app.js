@@ -76,6 +76,7 @@ $$("#fmtSeg button").forEach(b => b.onclick = () => {
   $("#optScenes").classList.toggle("hide", fmt !== "video"); $("#optVoice").classList.toggle("hide", fmt !== "video");
   $("#optPoster").classList.toggle("hide", fmt !== "poster"); $("#optGeneric").classList.toggle("hide", ["poster", "product"].includes(fmt));
   $("#optProduct").classList.toggle("hide", fmt !== "product");
+  if (typeof syncStory === "function") { const so = $("#storyOpts"); (fmt === "poster" ? $("#optPoster") : $("#optProduct")).appendChild(so); syncStory(); }
 });
 $("#pzSubject").onchange = () => { const v = $("#pzSubject").value; $("#pzRouteW").classList.toggle("hide", v !== "route"); $("#pzPlaceW").classList.toggle("hide", v === "route"); };
 function renderPosterOptions() {
@@ -92,9 +93,9 @@ $("#cGo").onclick = async () => {
   if (mode !== "review" && !accounts.length) return toast("Pick at least one account to auto-publish", true);
   const body = {
     profile_id: +$("#cProfile").value, format: fmt, topic: $("#cTopic").value, count: +$("#cCount").value || 1, accounts,
-    options: fmt === "product" ? { product_id: pickedProduct || "", mode: $("#pdMode").value, output: $("#pdOutput").value, voiceover: false } : fmt === "poster"
+    options: fmt === "product" ? { product_id: pickedProduct || "", mode: $("#pdMode").value, output: $("#pdOutput").value, voiceover: false, scenario: $("#stScenario").value, motion: $("#stMotion").value } : fmt === "poster"
       ? { subject: $("#pzSubject").value, place: $("#pzSubject").value === "route" ? "" : $("#pzPlace").value.trim(), route_id: $("#pzSubject").value === "route" ? $("#pzRoute").value : "",
-          theme: $("#pzTheme").value, layout: $("#pzLayout").value, scene: $("#pzScene").value, output: $("#pzOutput").value, voiceover: false }
+          theme: $("#pzTheme").value, layout: $("#pzLayout").value, scene: $("#pzScene").value, output: $("#pzOutput").value, voiceover: false, scenario: $("#stScenario").value, motion: $("#stMotion").value }
       : { slides: +$("#cSlides").value, scenes: +$("#cScenes").value, carousel_style: $("#cStyle").value, voiceover: $("#cVoice").value === "1" },
     auto_approve: mode !== "review", scheduled_at: mode === "at" ? toIso($("#cAt").value) : null,
   };
@@ -195,7 +196,7 @@ function renderAutopilot() {
     <td><div class="days">${DAYS.map((d, k) => `<span class="${(s.days || []).includes(k) ? "on" : ""}" data-k="${k}">${d.slice(0, 2)}</span>`).join("")}</div></td>
     <td><input type="time" class="sTime" value="${esc(s.time || "10:00")}"></td>
     <td><select class="sFmt">${["product", "poster", "carousel", "video", "image"].map(f => `<option ${s.format === f ? "selected" : ""}>${f}</option>`).join("")}</select>
-      <select class="sOut" style="margin-top:6px">${[["carousel", "carousel"], ["single", "single image"], ["reel", "reel"]].map(([v, l]) => `<option value="${v}" ${(s.output || "carousel") === v ? "selected" : ""}>${l}</option>`).join("")}</select></td>
+      <select class="sOut" style="margin-top:6px">${[["carousel", "carousel"], ["single", "single image"], ["reel", "reel"], ["story", "story reel"]].map(([v, l]) => `<option value="${v}" ${(s.output || "carousel") === v ? "selected" : ""}>${l}</option>`).join("")}</select></td>
     <td><div class="chips sAcc"></div></td>
     <td><input class="sHint" value="${esc(s.topic_hint || "")}" placeholder="optional"></td>
     <td><button class="btn sm sRun">Run now</button> <button class="btn sm danger sDel">✕</button></td></tr>`).join("")
@@ -317,6 +318,10 @@ document.addEventListener("click", async e => {
   const r = await api("/api/check-llm").catch(er => ({ ok: false, error: er.message }));
   $("#llmRes").innerHTML = `<div class="note ${r.ok ? "ok" : "bad"}">${r.ok ? "✓ OpenRouter accepted the key" : "✕ Rejected"} · ${esc(r.key || "")}<br><small>${esc(r.body || r.error || "")}</small></div>`;
 });
+const SCENARIOS = { creation: "Creating the poster", delivery: "Delivery & unboxing", home: "Poster at home", gift: "The perfect gift", love: "Love gift / anniversary", runner: "Runner's finish line", new_home: "First thing on the new wall", diaspora: "Home is a map (diaspora)" };
+$("#stScenario").innerHTML = `<option value="">AI picks (rotates)</option>` + Object.entries(SCENARIOS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
+const syncStory = () => $("#storyOpts").classList.toggle("hide", !((fmt === "product" && $("#pdOutput").value === "story") || (fmt === "poster" && $("#pzOutput").value === "story")));
+$("#pdOutput").addEventListener("change", syncStory); $("#pzOutput").addEventListener("change", syncStory);
 function renderProducts() {
   const list = S.products || [];
   $("#pdPick").innerHTML = `<div class="pcard ${!pickedProduct ? "on" : ""}" data-id=""><div class="auto">AI picks</div></div>` +

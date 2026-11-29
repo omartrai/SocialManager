@@ -41,7 +41,11 @@
           <div class="field"><label>Product <span class="muted">(click one, or let the AI pick)</span></label><div id="pdPick" class="pgrid"></div></div>
           <div class="grid g2">
             <div class="field"><label>Scene</label><select id="pdMode"><option value="ai_variant">New version: this design for another city, names and colours (fal.ai)</option><option value="ai_scene">This exact poster in a lifestyle photo (fal.ai)</option><option value="exact">Exact file framed in a drawn room (no AI)</option></select></div>
-            <div class="field"><label>Post as</label><select id="pdOutput"><option value="carousel">Carousel: 2 scenes, product, CTA</option><option value="single">Single scene</option><option value="reel">Reel 9:16</option></select></div>
+            <div class="field"><label>Post as</label><select id="pdOutput"><option value="carousel">Carousel: 2 scenes, product, CTA</option><option value="single">Single scene</option><option value="reel">Reel 9:16 (slideshow)</option><option value="story">Story reel: 4-shot scenario</option></select></div>
+          </div>
+          <div class="grid g2 hide" id="storyOpts">
+            <div class="field"><label>Scenario</label><select id="stScenario"></select></div>
+            <div class="field"><label>Motion (fal.ai video)</label><select id="stMotion"><option value="first">Animate the first shot</option><option value="all">Animate all 4 shots (best, costs more)</option><option value="none">No AI video (slow zoom)</option></select></div>
           </div>
         </div>
         <div id="optPoster">
@@ -55,7 +59,7 @@
             <div class="field"><label>Layout</label><select id="pzLayout"></select></div>
             <div class="field"><label>Mockup scene</label><select id="pzScene"></select></div>
           </div>
-          <div class="field"><label>Post as</label><select id="pzOutput"><option value="carousel">Carousel: mockup, poster, detail, CTA</option><option value="single">Single mockup image</option><option value="reel">Reel 9:16 (mockup → poster → detail)</option></select></div>
+          <div class="field"><label>Post as</label><select id="pzOutput"><option value="carousel">Carousel: mockup, poster, detail, CTA</option><option value="single">Single mockup image</option><option value="reel">Reel 9:16 (mockup → poster → detail)</option><option value="story">Story reel: 4-shot scenario with this real map</option></select></div>
         </div>
         <div class="grid g3 hide" id="optGeneric">
           <div class="field" id="optSlides"><label>Slides</label><input id="cSlides" type="number" min="3" max="10" value="7"></div>

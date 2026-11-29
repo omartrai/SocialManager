@@ -24,7 +24,7 @@ AUTONOMOUS_PLAN = {
     "slots": [
         {"days": [0, 2, 4], "time": "19:30", "format": "product", "output": "carousel"},
         {"days": [1, 3], "time": "13:00", "format": "poster", "output": "carousel"},
-        {"days": [5], "time": "18:00", "format": "product", "output": "reel"},
+        {"days": [5], "time": "18:00", "format": "product", "output": "story"},
         {"days": [6], "time": "20:00", "format": "poster", "output": "single"},
     ],
 }
@@ -37,6 +37,13 @@ def bootstrap():
     except Exception:  # noqa: BLE001
         log.exception("channel sync failed")
     if db.get_setting("autonomy_seeded"):
+        if not db.get_setting("story_slot_migrated"):  # Saturday product reel -> story reel
+            ap = db.get_setting("autopilot", {}) or {}
+            for sl in ap.get("slots") or []:
+                if sl.get("format") == "product" and sl.get("output") == "reel":
+                    sl["output"] = "story"
+            db.set_setting("autopilot", ap)
+            db.set_setting("story_slot_migrated", True)
         return
     noria = next((p for p in db.list_profiles() if p["name"].lower().startswith("noria")), None)
     if noria and not (db.get_setting("autopilot", {}) or {}).get("slots"):
@@ -102,7 +109,8 @@ def run_slot(idx, slot, ap, force=False):
         prof["id"], slot.get("format", "carousel"), topic="", accounts=accounts,
         options={"topic_hint": slot.get("topic_hint", ""), "carousel_style": slot.get("carousel_style", "mixed"),
                  "voiceover": slot.get("voiceover", True), "slot": idx,
-                 "output": slot.get("output", "carousel")},
+                 "output": slot.get("output", "carousel"), "scenario": slot.get("scenario"),
+                 "motion": slot.get("motion")},
         source="autopilot",
         auto_approve=(not force) and bool(ap.get("auto_approve")),  # "Run now" always lands in review
     )
