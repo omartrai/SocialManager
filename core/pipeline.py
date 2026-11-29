@@ -479,7 +479,7 @@ def _variant_prompt(prod, scene, frame, city, palette, variant, brand, lang="fr"
     return (
         f"The reference image is a {prod['kind']} poster design by {brand['name']} ({prod['name']}). "
         "Create a photorealistic lifestyle photograph of a NEW poster made with this exact design template: same layout, "
-        "composition, proportions, typography style, line weights and level of detail as the reference. "
+        "composition, proportions, line weights and level of detail as the reference. "
         f"Personalise it for {city}: the map shows {city}'s streets and coastline/terrain (not the reference city), "
         f"with a {palette} colour palette. "
         + (f"The ONLY text printed on the poster is: {quoted}. Spell every word exactly as written. " if quoted else "")
