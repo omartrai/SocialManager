@@ -62,6 +62,7 @@ def init():
         _seed_noria(c)
         _seed_products(c)
         _revert_noria_look(c)
+        _seed_events(c)
 
 
 NORIA_BRAND = {
@@ -116,6 +117,28 @@ def _apply_noria_look(c):  # kept for reference; no longer called
             b.update(NORIA_LOOK)
             c.execute("UPDATE profiles SET brand=? WHERE id=?", (json.dumps(b), r["id"]))
     c.execute("INSERT OR REPLACE INTO settings(key,value) VALUES('noria_look_applied','true')")
+
+
+NORIA_EVENTS = [
+    "Marathon International de Marrakech | Marrakech | 31 janvier 2027 | 42,2 km, 21,1 km | https://www.marathon-marrakech.com/",
+    "Marathon Spirituel de Fès | Fès | 28 mars 2027 | 42,2 km, 21,1 km, 10 km | ",
+    "Marathon International de Rabat | Rabat | Avril / Mai (éd. 2026 : 10 mai) | 42,2 km, 21,1 km, 10 km | https://moov.ma/events",
+    "Casablanca Marathon | Casablanca | Fin octobre (éd. 2026 : 25 oct.) | 42,2 km, 21,1 km, relais | ",
+    "Agadir Green Marathon | Agadir | Automne (selon éditions) | 42,2 km, 21,1 km, mini-marathon | ",
+    "Marathon International de Tanger | Tanger | Automne (selon éditions) | 42,2 km, 21,1 km, 10 km | ",
+]
+
+
+def _seed_events(c):
+    if c.execute("SELECT 1 FROM settings WHERE key='events_seeded'").fetchone():
+        return
+    for r in c.execute("SELECT id, name, brand FROM profiles").fetchall():
+        if (r["name"] or "").lower().startswith("noria"):
+            b = json.loads(r["brand"] or "{}")
+            if not b.get("events"):
+                b["events"] = NORIA_EVENTS
+                c.execute("UPDATE profiles SET brand=? WHERE id=?", (json.dumps(b), r["id"]))
+    c.execute("INSERT OR REPLACE INTO settings(key,value) VALUES('events_seeded','true')")
 
 
 def _seed_products(c):

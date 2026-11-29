@@ -35,7 +35,10 @@ def prompt_vars(profile, fmt, topic, count):
     }
     from . import maprender, posters
 
+    from . import events as _events
+
     v["places"] = ", ".join(b.get("places") or [])
+    v["events"] = _events.describe(b)
     v["products"] = "\n".join(f"{p['id']}: {p['name']} — {p['description']}" for p in db.list_products()) or "(empty)"
     routes = db.list_routes()
     v["routes"] = "; ".join(f"{r['name']} ({r['kind']})" for r in routes) or "(none yet - choose a city)"
@@ -372,17 +375,42 @@ FRAMES_LIST = ["oak", "black", "white", "walnut"]
 FRAMES = {"oak": "light oak wood", "black": "thin matte black", "white": "white wood", "walnut": "dark walnut wood"}
 
 
+def _events_angle(ev):
+    from . import events as _events
+
+    return _events.angle(ev).rstrip(".")
+
+
+def _race_focus(brand, opts):
+    """When a race is near, every other autopilot/auto post is about it (manual choices win)."""
+    from . import events as _events
+
+    ev = _events.active(brand or {})
+    if not ev or opts.get("product_id") or opts.get("place") or opts.get("route_id"):
+        return None
+    if fresh("race_focus", ["race", "other"], avoid=1) == "race":
+        opts["_event"] = ev["name"]
+        return ev
+    return None
+
+
 def _product_constraints(opts, brand=None):
+    from . import events as _events
+
     prods = db.list_products()
+    ev = _race_focus(brand, opts)
     if opts.get("product_id"):
         p = db.get_product(int(opts["product_id"]))
     else:
-        pid = fresh("product", [x["id"] for x in prods])
+        pool = [x["id"] for x in prods if x["kind"] == "race"] if ev else []
+        pid = fresh("product", pool or [x["id"] for x in prods])
         p = db.get_product(pid) if pid else None
     places = (brand or {}).get("places") or ["Casablanca", "Rabat", "Fès", "Tanger", "Agadir", "Essaouira"]
+    if ev and opts.get("output") == "story" and not opts.get("scenario"):
+        opts["scenario"] = "runner"
     opts["_pick"] = {
         "product_id": p["id"] if p else None,
-        "city": opts.get("city") or fresh("city", places),
+        "city": opts.get("city") or (ev["city"] if ev else fresh("city", places)),
         "palette": fresh("palette", PALETTES),
         "rooms": [fresh("room", ROOMS), fresh("room", ROOMS)],
         "frame": fresh("frame", FRAMES_LIST, avoid=2),
@@ -393,7 +421,8 @@ def _product_constraints(opts, brand=None):
              f"its colour palette is {pk['palette']}",
              f"scene 1 is the poster {pk['rooms'][0]}", f"scene 2 is the poster {pk['rooms'][1]}",
              f"frame is {pk['frame']}"]
-    return "Constraints: " + "; ".join(r for r in rules if r) + "."
+    out = "Constraints: " + "; ".join(r for r in rules if r) + "."
+    return out + ("\n" + _events.angle(ev) if ev else "")
 
 
 def _scene_prompt(scene, frame):
@@ -520,6 +549,10 @@ def _poster_constraints(opts, brand=None):
     from . import maprender, posters
 
     rules = []
+    ev = _race_focus(brand, opts) if opts.get("subject") != "route" else None
+    if ev:
+        opts["place"] = ev["city"]
+        rules.append(_events_angle(ev))
     if opts.get("subject") != "route" and not opts.get("place") and not opts.get("route_id"):
         opts["place"] = fresh("city", (brand or {}).get("places") or list(posters.osm.MOROCCO))
     if opts.get("theme") in (None, "", "auto"):

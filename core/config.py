@@ -103,6 +103,7 @@ PROMPT_VARS = {
     "image_style": "Image style",
     "avoid": "Things to avoid in images",
     "places": "Cities for map posters (Brand tab)",
+    "events": "Race calendar with countdowns (Brand tab)",
     "products": "Product library: id, name, description",
     "routes": "Marathons / trails in the routes library",
     "themes": "Poster colour themes (ids)",
@@ -122,6 +123,9 @@ Tone of voice: {{tone}}
 Content pillars: {{pillars}}
 Call to action: {{cta}}
 Write ALL text in: {{language}}
+
+Upcoming races and events (use them for timely posts, never invent dates):
+{{events}}
 
 What we sell (every post must connect to these products: a city, a love story, a race, a night sky, a gift):
 {{products}}
