@@ -422,13 +422,19 @@ def _product_constraints(opts, brand=None):
         "palette": fresh("palette", PALETTES),
         "rooms": [fresh("room", ROOMS), fresh("room", ROOMS)],
         "frame": fresh("frame", FRAMES_LIST, avoid=2),
+        "lang": fresh("poster_lang", ["fr", "en", "ar_sub", "ar_title"], avoid=2),
+        "typo": fresh("poster_typo", TYPOGRAPHY, avoid=2),
     }
     pk = opts["_pick"]
+    lang_rule = {"fr": "variant texts are in French", "en": "variant texts are in English (e.g. 'Where it all began')",
+                 "ar_sub": "variant texts are in French", "ar_title": "variant texts are in French"}[pk["lang"]]
     rules = [f"product_id must be {p['id']} ({p['name']})" if p else "",
              f"the personalised version is for the city of {pk['city']}",
              f"its colour palette is {pk['palette']}",
              f"scene 1 is the poster {pk['rooms'][0]}", f"scene 2 is the poster {pk['rooms'][1]}",
-             f"frame is {pk['frame']}"]
+             f"frame is {pk['frame']}", lang_rule,
+             "variant.details is a short line printed on the poster (a tender phrase, runner name or time), never a "
+             "description of the design or its colours"]
     out = "Constraints: " + "; ".join(r for r in rules if r) + "."
     return out + ("\n" + _events.angle(ev) if ev else "")
 
@@ -438,11 +444,37 @@ def _scene_prompt(scene, frame):
             f"{FRAMES.get(frame, FRAMES['oak'])} frame with a thin white mat: {scene}. "
             "Keep the poster artwork EXACTLY as in the reference: same layout, map, colours, shapes and every word "
             "of text, undistorted, sharp and fully visible, the frame seen straight-on or at a slight angle. "
-            "Natural daylight, soft shadows, realistic scale, editorial home-decor photography, no extra text or logos.")
+            "Natural daylight, soft shadows, realistic scale, editorial home-decor photography, no extra text or logos, no website, URL or \'.com\' anywhere.")
 
 
-def _variant_prompt(prod, scene, frame, city, palette, variant, brand):
-    texts = [t for t in [variant.get("title"), variant.get("subtitle"), variant.get("date"), variant.get("details")] if t]
+TYPOGRAPHY = [
+    "an elegant high-contrast serif (like Playfair Display) for the title, with a refined thin sans-serif for details",
+    "a classic Garamond-style serif in widely spaced capitals, with small refined serif details",
+    "a light geometric sans-serif in very widely spaced capitals (like Josefin Sans / Montserrat Light)",
+    "a graceful Roman inscription serif (like Marcellus / Trajan) in spaced capitals",
+    "a modern soft serif (like Fraunces) for the title and a clean sans-serif for details, plus one line in a delicate handwritten script",
+]
+POSTER_LANG_TEXT = {
+    "fr": "All poster text is in French (country written 'Maroc').",
+    "en": "All poster text is in English (country written 'Morocco').",
+    "ar_sub": "Bilingual poster: the title in Latin letters, with the place name also written in Arabic script "
+              "('{ar}') on its own line in an elegant Arabic font (Naskh or Kufi style), correctly joined right-to-left.",
+    "ar_title": "Arabic poster: the main title is the place name in Arabic script ('{ar}'), beautifully set in an elegant "
+                "Arabic calligraphic font (Thuluth / Naskh style), correctly joined right-to-left, with the Latin name "
+                "small underneath.",
+}
+
+
+def _variant_prompt(prod, scene, frame, city, palette, variant, brand, lang="fr", typo=None):
+    from . import i18n
+
+    texts = [t for t in [variant.get("title"), variant.get("subtitle"), variant.get("date"), variant.get("details")]
+             if t and isinstance(t, str)]
+    ar = i18n.arabic(city) if city else None
+    if lang.startswith("ar") and not ar:
+        lang = "fr"
+    if ar and lang.startswith("ar"):
+        texts.append(ar)
     quoted = "; ".join(f'"{t}"' for t in texts)
     return (
         f"The reference image is a {prod['kind']} poster design by {brand['name']} ({prod['name']}). "
@@ -450,10 +482,14 @@ def _variant_prompt(prod, scene, frame, city, palette, variant, brand):
         "composition, proportions, typography style, line weights and level of detail as the reference. "
         f"Personalise it for {city}: the map shows {city}'s streets and coastline/terrain (not the reference city), "
         f"with a {palette} colour palette. "
-        + (f"The poster's text reads exactly: {quoted}. Spell every word exactly as written. " if quoted else "")
-        + f"The poster is framed in a {FRAMES.get(frame, FRAMES['oak'])} frame with a thin white mat, {scene}. "
+        + (f"The ONLY text printed on the poster is: {quoted}. Spell every word exactly as written. " if quoted else "")
+        + POSTER_LANG_TEXT.get(lang, "").format(ar=ar or "") + " "
+        + f"Typography: {typo or TYPOGRAPHY[0]}, beautifully kerned, premium print quality. "
+        "IMPORTANT: no website, URL, domain name, shop name, brand name, signature, logo or watermark anywhere on the "
+        "poster or in the photo (nothing at the top of the poster, no '.com'). "
+        f"The poster is framed in a {FRAMES.get(frame, FRAMES['oak'])} frame with a thin white mat, {scene}. "
         "Natural daylight, soft realistic shadows, true-to-scale, sharp poster fully visible, editorial home-decor "
-        "photography. No extra logos or watermarks."
+        "photography."
     )
 
 
@@ -497,7 +533,8 @@ def _make_product_media(prof, content, opts, out_dir):
         shot = None
         if mode in ("ai_scene", "ai_variant"):
             try:
-                prompt = _variant_prompt(prod, sc, frame, city, palette, variant, b) if mode == "ai_variant" \
+                prompt = _variant_prompt(prod, sc, frame, city, palette, variant, b, pk.get("lang") or "fr",
+                                         pk.get("typo")) if mode == "ai_variant" \
                     else _scene_prompt(sc, frame)
                 shot = images.edit_with_reference(prompt, [img], aspect)
                 from PIL import ImageOps
@@ -688,8 +725,14 @@ def _make_poster_media(prof, content, opts, out_dir):
     if scene not in posters.SCENES:
         scene = _r.choice(list(posters.SCENES))
 
+    from . import i18n
+    from .render import POSTER_FONTS
+
+    subject["lang"] = opts.get("lang") if opts.get("lang") in i18n.LANGS else fresh("poster_lang", i18n.LANGS, avoid=2)
+    fam = opts.get("font") if opts.get("font") in POSTER_FONTS else fresh("poster_font", POSTER_FONTS, avoid=3)
     src = posters.MapSource(subject)
-    poster, lay = posters.make_poster(src, subject, th, lay, family=b.get("font") or "montserrat")
+    poster, lay = posters.make_poster(src, subject, th, lay, family=fam)
+    content.update(poster_lang=subject["lang"], poster_font=fam)
     poster.save(out_dir / "poster.png", optimize=True)
     content.update(theme=th, layout=lay, scene=scene, subject_type=kind)
     output = opts.get("output") or "carousel"

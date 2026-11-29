@@ -236,7 +236,7 @@ SCHEMAS["product"] = """{
   "variant": {"title": "main text printed on the poster (city, race or couple names)",
               "subtitle": "second line (e.g. 'Là où tout a commencé', race name, country)",
               "date": "date printed on the poster, e.g. '14 février 2025'",
-              "details": "other short texts on the poster (runner name, time, distance, coordinates), comma separated"},
+              "details": "one short line printed on the poster (runner name + time, or a tender phrase) - never a description of the design"},
   "frame": "oak, black, white or walnut",
   "scenes": ["scene 1: room, light, props, where the frame stands or hangs", "scene 2: a different room or moment"],
   "cta_title": "headline for the last carousel slide, max 6 words",

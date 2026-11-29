@@ -11,7 +11,29 @@ FAMILIES = {
     "dmsans": ("DMSans.ttf", "DMSans.ttf"),
     "anton": ("Anton.ttf", "Montserrat.ttf"),
     "gelasio": ("Gelasio.ttf", "DMSans.ttf"),
+    "playfair": ("PlayfairDisplay.ttf", "JosefinSans.ttf"),
+    "cormorant": ("CormorantGaramond.ttf", "Montserrat.ttf"),
+    "marcellus": ("Marcellus.ttf", "JosefinSans.ttf"),
+    "josefin": ("JosefinSans.ttf", "JosefinSans.ttf"),
 }
+# beautiful poster typography, rotated from post to post
+POSTER_FONTS = ["montserrat", "playfair", "cormorant", "marcellus", "josefin", "noria", "gelasio"]
+ARABIC_FONTS = {"elmessiri": "ElMessiri.ttf", "amiri": "Amiri-Bold.ttf", "reemkufi": "ReemKufi.ttf"}
+
+
+def arabic_font(size, name="elmessiri", weight=600):
+    try:
+        f = ImageFont.truetype(str(FONTS_DIR / ARABIC_FONTS.get(name, "ElMessiri.ttf")), int(size),
+                               layout_engine=ImageFont.Layout.RAQM)
+    except Exception:
+        return ImageFont.load_default(int(size))
+    try:
+        axes = f.get_variation_axes()
+        if axes:
+            f.set_variation_by_axes([max(a["minimum"], min(a["maximum"], weight)) for a in axes])
+    except Exception:
+        pass
+    return f
 
 
 # static-weight families: role -> {weight: file}

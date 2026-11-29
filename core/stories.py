@@ -124,7 +124,7 @@ def shot_prompt(shot, brand_name, aspect="9:16"):
             "The poster from the first reference image appears in the scene, framed; keep its artwork exactly: same "
             "layout, map, colours and text, sharp and undistorted. If a second reference image is given, keep the same "
             f"people, clothes, room and light as in it. Scene: {shot}. Moroccan setting where natural, cinematic natural "
-            "light, shallow depth of field, no on-screen text, no watermarks, no logos except the poster itself.")
+            "light, shallow depth of field, no on-screen text, no watermarks, no logos, no website or URL text anywhere (keep the poster text exactly as in the reference).")
 
 
 def story_instruction(key):

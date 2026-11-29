@@ -6,7 +6,10 @@ import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
 
 from . import maprender, osm
-from .render import font, rgb
+from . import i18n
+from .render import ARABIC_FONTS, arabic_font, font, rgb
+
+AR_STYLE = {"name": "elmessiri"}  # Arabic font for the poster being drawn (set by make_poster)
 
 LAYOUTS = {
     "classic": "Full-bleed map, title over a soft fade (minimal line map)",
@@ -40,6 +43,13 @@ W, H = 1800, 2400  # poster render size (3:4)
 # ---------------------------------------------------------------- helpers
 def spaced(draw, xy, text, f, fill, spacing=0.3, anchor="l"):
     """Draw letter-spaced text. anchor: l | c | r on x. Returns width."""
+    if i18n.has_arabic(text):  # Arabic: shaped as a whole word, right-to-left, no letter spacing
+        af = arabic_font(f.size * 1.05, AR_STYLE["name"])
+        total = draw.textlength(text, font=af, direction="rtl")
+        x, y = xy
+        x -= total / 2 if anchor == "c" else total if anchor == "r" else 0
+        draw.text((x, y - f.size * 0.25), text, font=af, fill=fill, direction="rtl")
+        return total
     sp = f.size * spacing
     widths = [draw.textlength(ch, font=f) for ch in text]
     total = sum(widths) + sp * (len(text) - 1)
@@ -54,8 +64,20 @@ def spaced(draw, xy, text, f, fill, spacing=0.3, anchor="l"):
     return total
 
 
+def txt(draw, xy, text, f, fill):
+    """draw.text that also renders Arabic (shaped, right-to-left)."""
+    if i18n.has_arabic(text):
+        return spaced(draw, xy, text, f, fill, 0)
+    draw.text(xy, text, font=f, fill=fill)
+    return draw.textlength(text, font=f)
+
+
 def fit_spaced(draw, text, family, weight, max_w, start, spacing=0.3, role="title"):
     size = start
+    if i18n.has_arabic(text):
+        while size > 20 and draw.textlength(text, font=arabic_font(size * 1.05, AR_STYLE["name"]), direction="rtl") > max_w:
+            size -= 4
+        return font(family, size, weight, role)
     while size > 20:
         f = font(family, size, weight, role)
         w = sum(draw.textlength(ch, font=f) for ch in text) + f.size * spacing * (len(text) - 1)
@@ -130,9 +152,15 @@ class MapSource:
 # ---------------------------------------------------------------- layouts
 def _meta(s):
     title = (s.get("title") or s.get("name") or "").upper()
-    country = (s.get("country") or "Morocco").upper()
+    lang = i18n.resolve(s.get("lang") or "en", s.get("name") or s.get("title") or "")
+    country = (i18n.COUNTRY["fr" if lang == "fr" else "en"] if s.get("lang") else (s.get("country") or "Morocco")).upper()
     region = s.get("region") or ""
-    if s.get("kind") == "peak" and region:  # "4 167 M · HAUT-ATLAS · MOROCCO" under the title
+    ar = i18n.arabic(s.get("name") or s.get("title") or "")
+    if lang == "ar_sub":  # MARRAKECH / مراكش · المغرب
+        country = f"{ar} · {i18n.COUNTRY['ar']}"
+    elif lang == "ar_title":  # مراكش / MARRAKECH · MAROC
+        title, country = ar, f"{title} · {i18n.COUNTRY['fr'].upper()}"
+    if s.get("kind") == "peak" and region and lang != "ar_sub":  # "4 167 M · HAUT-ATLAS · MOROCCO" under the title
         country, region = f"{region} · {country.title()}".upper(), ""
     return title, country, region, coords_text(s["lat"], s["lon"])
 
@@ -198,7 +226,7 @@ def lay_band_bold(src, th, s, fam):
     x = W * 0.06
     d.line((x, mh + 70, W - x, mh + 70), fill=fg, width=2)
     small = font(fam, 30, 500, "body")
-    d.text((x, mh + 90), f"{region} · {country.title()}" if region else country.title(), font=small, fill=fg)
+    txt(d, (x, mh + 90), f"{region} · {country.title()}" if region else country.title(), small, fg)
     d.text((W - x - d.textlength(coords, font=small), mh + 90), coords, font=small, fill=fg)
     f = fit_spaced(d, title, "anton", 400, W * 0.66, 230, 0.02)
     spaced(d, (x, H - 100 - f.size * 1.15), title, f, fg, 0.02)
@@ -237,12 +265,17 @@ def lay_framed(src, th, s, fam):
     d = ImageDraw.Draw(img)
     title, country, _, _ = _meta(s)
     y = my + mh + 110
-    d.text((mx, y), (s.get("country") or "Morocco"), font=font(fam, 44, 700, "body"), fill=ink)
+    txt(d, (mx, y), country if i18n.has_arabic(country) else country.title(), font(fam, 44, 700, "body"), ink)
     name = s.get("title") or s.get("name") or ""
+    if i18n.has_arabic(title):
+        name = title
     f = font(fam, 260, 700)
     while d.textlength(name, font=f) > mw and f.size > 80:
         f = font(fam, f.size - 10, 700)
-    d.text((mx - 8, y + 60), name, font=f, fill=ink)
+    if i18n.has_arabic(name):
+        spaced(d, (mx, y + 60), name, fit_spaced(d, name, fam, 700, mw, 220, 0), ink, 0)
+    else:
+        d.text((mx - 8, y + 60), name, font=f, fill=ink)
     bx = mx + mw - 4 * 70
     for i, c in enumerate([m["parks"], m["roads"]["minor_mid"], m["land"], m["roads"]["major"]]):
         d.rectangle((bx + i * 70, y + 10, bx + i * 70 + 70, y + 30), fill=c)
@@ -335,11 +368,16 @@ def lay_circle(src, th, s, fam):
         title = (s.get("title") or r["name"]).upper()
     else:
         title = (s.get("title") or s["name"]).upper()
+    if s["kind"] != "route" and s.get("lang") == "ar_title" and i18n.arabic(s.get("name") or ""):
+        title = i18n.arabic(s["name"])
     f = fit_spaced(d, title, fam, 700, W * 0.62, 130, 0.02)
-    d.text((x, int(H * 0.08)), title, font=f, fill=fg)
-    date = (s.get("route") or {}).get("date") or (s.get("country") or "")
+    txt(d, (x, int(H * 0.08)), title, f, fg)
+    date = (s.get("route") or {}).get("date") or (_meta(s)[1].split(" · ")[-1].title() if s.get("lang") else (s.get("country") or ""))
     df = font(fam, 40, 400, "body")
-    d.text((W - x - d.textlength(date, font=df), int(H * 0.08) + 10), date, font=df, fill=fg)
+    if i18n.has_arabic(date):
+        spaced(d, (W - x, int(H * 0.08) + 10), date, df, fg, 0, "r")
+    else:
+        d.text((W - x - d.textlength(date, font=df), int(H * 0.08) + 10), date, font=df, fill=fg)
     by = int(H * 0.86)
     lf, vf = font(fam, 26, 700, "body"), font(fam, 26, 400, "body")
     if s["kind"] == "route":
@@ -353,7 +391,7 @@ def lay_circle(src, th, s, fam):
         _, country, region, coords = _meta(s)
         for i, (lab, val) in enumerate([("REGION", region), ("COUNTRY", country.title()), ("COORDS", coords)]):
             d.text((x, by + i * 40), lab, font=lf, fill=fg)
-            d.text((x + 260, by + i * 40), val, font=vf, fill=fg)
+            txt(d, (x + 260, by + i * 40), val, vf, fg)
     side = (s.get("signature") or s.get("brand") or "").upper()
     if side:
         tf = font(fam, 34, 500, "body")
@@ -422,8 +460,9 @@ LAYOUT_FN = {"classic": lay_classic, "band": lay_band, "band_bold": lay_band_bol
 PEAK_LAYOUTS = ("classic", "band", "band_bold", "framed", "circle", "label")
 
 
-def make_poster(src, subject, theme_id, layout, family="montserrat"):
+def make_poster(src, subject, theme_id, layout, family="montserrat", arabic_style=None):
     th = maprender.theme(theme_id)
+    AR_STYLE["name"] = arabic_style or random.choice(list(ARABIC_FONTS))
     if subject["kind"] == "route" and layout not in ROUTE_LAYOUTS:
         layout = "race"
     if subject["kind"] == "city" and layout == "race":

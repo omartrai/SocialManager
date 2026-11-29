@@ -167,7 +167,8 @@ def generate(prompt, w, h, brand, seed=None, refs=None):
         inspired = (f"The reference images are {brand['name']} products (personalised map, star-map and race posters). "
                     "Use them only as inspiration for the visual identity: colour palette, minimal editorial typography, "
                     "fine map line-work, framing and overall premium feel. Do not copy them. Create this new image: "
-                    f"{prompt}. Photorealistic unless the description says otherwise, no watermarks.")
+                    f"{prompt}. Photorealistic unless the description says otherwise, no watermarks."
+                    " No website, URL, '.com', shop name or signature anywhere in the image.")
         try:
             img = edit_with_reference(inspired, refs, ar)
             return ImageOps.fit(img.convert("RGB"), (w, h), Image.LANCZOS), None
