@@ -33,6 +33,15 @@ def _pollinations(prompt, w, h, seed):
     return Image.open(io.BytesIO(r.content))
 
 
+def _fal_status(r):
+    try:
+        from . import notify
+
+        notify.fal_response(r.status_code, r.text[:500])
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def _fal(prompt, w, h, seed):
     if not config.FAL_KEY:
         raise ImageError("FAL_KEY not set")
@@ -43,6 +52,7 @@ def _fal(prompt, w, h, seed):
               "enable_safety_checker": True},
         timeout=180,
     )
+    _fal_status(r)
     if r.status_code >= 400:
         raise ImageError(f"fal {r.status_code}: {r.text[:300]}")
     url = r.json()["images"][0]["url"]
@@ -100,6 +110,7 @@ def edit_with_reference(prompt, refs, aspect="4:5"):
               "output_format": "png", "num_images": 1, "resolution": "1K"},
         timeout=300,
     )
+    _fal_status(r)
     if r.status_code >= 400:
         raise ImageError(f"fal edit {r.status_code}: {r.text[:300]}")
     imgs = r.json().get("images") or []
@@ -122,6 +133,7 @@ def animate(img, prompt, out_path, duration="5"):
     if r.status_code == 422 and "start_image_url" in r.text:
         body["start_image_url"] = body.pop("image_url")
         r = requests.post(f"https://queue.fal.run/{config.FAL_VIDEO_MODEL}", headers=h, json=body, timeout=60)
+    _fal_status(r)
     if r.status_code >= 400:
         raise ImageError(f"fal video submit {r.status_code}: {r.text[:300]}")
     job = r.json()

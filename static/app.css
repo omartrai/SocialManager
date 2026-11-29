@@ -144,3 +144,6 @@ details summary { cursor: pointer } code { font-size: 12px }
 
 .pill.timer{font-variant-numeric:tabular-nums;color:var(--text);background:var(--chip-on);cursor:pointer}
 .pill.timer b{color:var(--focus-pink);font-weight:700}
+
+#alerts .alert{margin:12px 24px 0}
+#alerts .alert a{margin-left:8px}

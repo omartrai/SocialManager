@@ -7,7 +7,7 @@ from functools import wraps
 from flask import Flask, abort, jsonify, redirect, render_template, request, send_from_directory, session, url_for
 from werkzeug.utils import secure_filename
 
-from core import config, db, llm, maprender, osm, pipeline, postiz, posters, scheduler
+from core import config, db, llm, maprender, notify, osm, pipeline, postiz, posters, scheduler
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
@@ -81,6 +81,8 @@ def state():
         profiles=db.list_profiles(),
         autopilot=db.autopilot(),
         autopilot_next=scheduler.next_run(),
+        alerts=notify.active(),
+        notify_channels={"ntfy": bool(os.environ.get("NTFY_TOPIC")), "telegram": bool(os.environ.get("TELEGRAM_BOT_TOKEN") and os.environ.get("TELEGRAM_CHAT_ID"))},
         accounts=db.get_setting("accounts_cache", []),
         music=sorted(p.name for p in config.MUSIC_DIR.glob("*") if p.is_file()),
         prompt_defaults=config.DEFAULT_PROMPTS,
@@ -98,6 +100,21 @@ def state():
             "postiz_url": config.POSTIZ_BASE_URL, "timezone": config.TIMEZONE, "password": bool(config.APP_PASSWORD),
         },
     )
+
+
+@app.post("/api/notify-test")
+@login_required
+def notify_test():
+    notify.send("test", "Social Manager test", "Notifications work. You'll get an alert like this when fal.ai credits run out.", every_h=0)
+    notify.clear("test")
+    return jsonify(ok=True)
+
+
+@app.post("/api/alerts/<key>/dismiss")
+@login_required
+def alert_dismiss(key):
+    notify.clear(key)
+    return jsonify(ok=True)
 
 
 @app.get("/api/check-llm")

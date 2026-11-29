@@ -58,6 +58,8 @@ async function loadState(keepProfile = true) {
   $("#apPill").textContent = S.autopilot.enabled ? (S.autopilot.auto_approve ? "Autopilot: auto-publish" : "Autopilot: review mode") : "Autopilot off";
   $("#apPill").className = "pill" + (S.autopilot.enabled ? " ok" : "");
   startTimer();
+  $("#alerts").innerHTML = (S.alerts || []).map(a => `<div class="note bad alert">⚠️ <b>${esc(a.title)}</b> · ${esc(a.message)} <a href="#" data-dismiss="${esc(a.key)}">Dismiss</a></div>`).join("");
+  $$("#alerts a[data-dismiss]").forEach(x => x.onclick = async e => { e.preventDefault(); await api(`/api/alerts/${x.dataset.dismiss}/dismiss`, { method: "POST" }); loadState(); });
   const cp = $("#cProfile").value;
   $("#cProfile").innerHTML = profileOptions(cp || S.profiles[0]?.id);
   $("#qProfile").innerHTML = profileOptions($("#qProfile").value, true);
@@ -367,9 +369,16 @@ function renderSetup() {
     + row(c.llm, `Text AI · <code>${esc(c.llm_model)}</code> · key <code>${esc(c.llm_key)}</code> <button class="btn sm" id="chkLlm">Check key</button>`, "Set OPENROUTER_API_KEY (or LLM_API_KEY)")
     + row(c.fal, `fal.ai product scenes · <code>${esc(c.fal_edit_model)}</code>`, "Set FAL_KEY to let fal.ai stage your products in lifestyle photos")
     + row(c.image_provider !== "none", `Image AI · ${esc(c.image_provider)}`, "IMAGE_PROVIDER=none uses brand gradients only")
+    + row(S.notify_channels.ntfy || S.notify_channels.telegram, `Alerts (fal.ai credits finished) · ${[S.notify_channels.ntfy && "ntfy push", S.notify_channels.telegram && "Telegram"].filter(Boolean).join(" + ") || "in-app only"} <button class="btn sm" id="tstNotify">Send test</button>`, "Set NTFY_TOPIC (free phone push via the ntfy app) and/or TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID")
     + row(c.password, "Password protection", "Set APP_PASSWORD. Until you do, anyone with the URL can use the app.")
     + `<div id="llmRes"></div><p class="muted">Timezone: ${esc(c.timezone)} · ${S.profiles.length} profile(s) · ${S.accounts.length} channel(s)</p>`;
 }
+document.addEventListener("click", async e => {
+  if (e.target.id !== "tstNotify") return;
+  e.target.disabled = true;
+  await api("/api/notify-test", { method: "POST" }).catch(() => {});
+  e.target.textContent = "Sent ✓";
+});
 document.addEventListener("click", async e => {
   if (e.target.id !== "chkLlm") return;
   $("#llmRes").innerHTML = `<p class="muted"><span class="spin"></span> Checking…</p>`;
