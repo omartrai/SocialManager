@@ -57,6 +57,7 @@ async function loadState(keepProfile = true) {
   if (!S.config.password) $("#logoutLink").classList.add("hide");
   $("#apPill").textContent = S.autopilot.enabled ? (S.autopilot.auto_approve ? "Autopilot: auto-publish" : "Autopilot: review mode") : "Autopilot off";
   $("#apPill").className = "pill" + (S.autopilot.enabled ? " ok" : "");
+  startTimer();
   const cp = $("#cProfile").value;
   $("#cProfile").innerHTML = profileOptions(cp || S.profiles[0]?.id);
   $("#qProfile").innerHTML = profileOptions($("#qProfile").value, true);
@@ -64,6 +65,32 @@ async function loadState(keepProfile = true) {
   if (!keepProfile || !profById(curProfile)) curProfile = S.profiles[0]?.id;
   renderProfiles(); renderAutopilot(); renderSetup(); renderPosterOptions(); renderRoutes(); renderProducts();
   if (!window._fmtInit) { window._fmtInit = true; selectFormat(profById($("#cProfile").value)?.brand.default_format || "poster"); }
+}
+
+// ---------------------------------------------------------------- autopilot countdown
+let timerH = null;
+function startTimer() {
+  clearInterval(timerH);
+  const n = S.autopilot_next, el = $("#apTimer");
+  if (!n) { el.classList.add("hide"); return; }
+  el.classList.remove("hide");
+  el.title = `Next: ${n.profile} · ${n.format} ${n.output} · ${n.local} (${S.config.timezone})${n.auto_publish ? " · auto-publish" : " · goes to review"}`;
+  el.onclick = () => tab("autopilot");
+  const at = new Date(n.at).getTime();
+  const fmtT = ms => {
+    const s = Math.max(0, Math.floor(ms / 1000)), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60;
+    return d ? `${d}d ${h}h ${m}m` : h ? `${h}h ${String(m).padStart(2, "0")}m ${String(sec).padStart(2, "0")}s` : `${m}m ${String(sec).padStart(2, "0")}s`;
+  };
+  const tickT = () => {
+    const left = at - Date.now();
+    if (left <= 0) {
+      el.innerHTML = `⏱ <b>Generating now</b> · ${esc(n.format)} ${esc(n.output)}`;
+      if (left < -60000) { clearInterval(timerH); loadState().catch(() => {}); }
+      return;
+    }
+    el.innerHTML = `⏱ Next post in <b>${fmtT(left)}</b> · ${esc(n.local)} · ${esc(n.format)}`;
+  };
+  tickT(); timerH = setInterval(tickT, 1000);
 }
 
 // ---------------------------------------------------------------- create

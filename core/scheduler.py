@@ -116,6 +116,41 @@ def run_slot(idx, slot, ap, force=False):
     )
 
 
+def next_run():
+    """Next autopilot slot as {at (UTC ISO), local, slot, format, output, profile} or None."""
+    ap = db.autopilot()
+    if not ap.get("enabled"):
+        return None
+    tz = ZoneInfo(config.TIMEZONE)
+    now = datetime.now(tz)
+    runs = db.get_setting("autopilot_runs", {}) or {}
+    best = None
+    for idx, slot in enumerate(ap.get("slots") or []):
+        try:
+            hh, mm = map(int, (slot.get("time") or "10:00").split(":"))
+        except ValueError:
+            continue
+        key = f"{slot.get('profile_id')}:{slot.get('time')}:{slot.get('format')}:{idx}"
+        for off in range(0, 8):
+            day = now + timedelta(days=off)
+            if day.weekday() not in (slot.get("days") or []):
+                continue
+            at = day.replace(hour=hh, minute=mm, second=0, microsecond=0)
+            if at < now and not (off == 0 and now <= at + timedelta(minutes=WINDOW_MIN)
+                                 and runs.get(key) != now.strftime("%Y-%m-%d")):
+                continue
+            if best is None or at < best[0]:
+                best = (at, idx, slot)
+            break
+    if not best:
+        return None
+    at, idx, slot = best
+    prof = db.get_profile(int(slot.get("profile_id") or 0))
+    return {"at": at.astimezone(ZoneInfo("UTC")).strftime("%Y-%m-%dT%H:%M:%SZ"), "local": at.strftime("%a %H:%M"),
+            "slot": idx, "format": slot.get("format"), "output": slot.get("output", "carousel"),
+            "profile": prof["name"] if prof else "", "auto_publish": bool(ap.get("auto_approve"))}
+
+
 def tick():
     try:
         for pid in db.due_posts(db.utcnow()):

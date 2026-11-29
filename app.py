@@ -80,6 +80,7 @@ def state():
     return jsonify(
         profiles=db.list_profiles(),
         autopilot=db.autopilot(),
+        autopilot_next=scheduler.next_run(),
         accounts=db.get_setting("accounts_cache", []),
         music=sorted(p.name for p in config.MUSIC_DIR.glob("*") if p.is_file()),
         prompt_defaults=config.DEFAULT_PROMPTS,

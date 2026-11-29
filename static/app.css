@@ -141,3 +141,6 @@ details summary { cursor: pointer } code { font-size: 12px }
 .post:hover .thumb .del{opacity:1}.post .thumb .del:hover{background:var(--bad)}
 .post.sel{border-color:var(--primary)}
 @media (hover:none){.post .thumb .del{opacity:1}}
+
+.pill.timer{font-variant-numeric:tabular-nums;color:var(--text);background:var(--chip-on);cursor:pointer}
+.pill.timer b{color:var(--focus-pink);font-weight:700}
