@@ -7,13 +7,13 @@ from functools import wraps
 from flask import Flask, abort, jsonify, redirect, render_template, request, send_from_directory, session, url_for
 from werkzeug.utils import secure_filename
 
-from core import config, db, llm, maprender, notify, osm, pipeline, postiz, posters, scheduler
+from core import config, db, llm, maprender, notify, osm, pipeline, postiz, posters, scheduler, uploads
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
 app = Flask(__name__)
 app.secret_key = config.SECRET_KEY
-app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax", MAX_CONTENT_LENGTH=50 * 1024 * 1024)
+app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax", MAX_CONTENT_LENGTH=300 * 1024 * 1024)
 
 db.init()
 if os.getenv("DISABLE_SCHEDULER") != "1":
@@ -378,6 +378,35 @@ def new_post():
     except ValueError as e:
         return jsonify(error=str(e)), 400
     return jsonify(ids=ids)
+
+
+@app.post("/api/posts/upload")
+@login_required
+def upload_post():
+    """'My content': the owner's own photos (carousel) or one video, with their caption."""
+    import json as _json
+
+    f = request.form
+    try:
+        ids = _json.loads(f.get("accounts") or "[]")
+        pid = uploads.create(
+            int(f.get("profile_id") or 0), request.files.getlist("files"), f.get("caption") or "",
+            scheduler.accounts_by_ids(ids), mode=f.get("mode") or "review", scheduled_at=f.get("scheduled_at") or None,
+            topic=f.get("topic") or "", post_type=f.get("post_type") or "post")
+    except ValueError as e:
+        return jsonify(error=str(e)), 400
+    return jsonify(id=pid, post=db.get_post(pid))
+
+
+@app.post("/api/caption")
+@login_required
+def ai_caption():
+    d = body()
+    try:
+        caption, check = uploads.write_caption(int(d.get("profile_id") or 0), d.get("about") or "", d.get("kind") or "photo")
+    except (ValueError, llm.LLMError) as e:
+        return jsonify(error=str(e)), 400
+    return jsonify(caption=caption, check=check)
 
 
 @app.get("/api/posts/<int:pid>")

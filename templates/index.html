@@ -35,10 +35,21 @@
         <div class="field"><label>Profile</label><select id="cProfile"></select></div>
         <div class="field"><label>Format</label>
           <div class="seg" id="fmtSeg">
-            <button data-v="product">Product</button><button data-v="poster" class="on">Map poster</button><button data-v="carousel">AI carousel</button><button data-v="video">AI reel 9:16</button><button data-v="image">AI image</button>
+            <button data-v="upload">My content</button><button data-v="product">Product</button><button data-v="poster" class="on">Map poster</button><button data-v="carousel">AI carousel</button><button data-v="video">AI reel 9:16</button><button data-v="image">AI image</button>
           </div></div>
-        <div class="field"><label>Topic / angle <span class="muted">(empty: the AI picks a topic using the profile's prompt)</span></label>
+        <div class="field" id="cTopicW"><label>Topic / angle <span class="muted">(empty: the AI picks a topic using the profile's prompt)</span></label>
           <input id="cTopic" placeholder="e.g. 5 mistakes people make when…"></div>
+        <div id="optUpload" class="hide">
+          <div class="field"><label>Your photos or video <span class="muted">(up to 10 photos = carousel, or 1 video = Reel)</span></label>
+            <label class="drop" id="uDrop"><input type="file" id="uFiles" multiple accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,.mov,.mp4">
+              <span id="uDropTxt">Tap to choose files, or drop them here</span></label>
+            <div class="uprev" id="uPrev"></div></div>
+          <div class="field"><label>What is it about? <span class="muted">(for the AI caption, e.g. "Casablanca poster in oak frame, gift for my sister's wedding")</span></label>
+            <div class="row" style="flex-wrap:nowrap"><input id="uAbout" placeholder="Describe the photo or video in a few words"><button class="btn" id="uAi" type="button" style="white-space:nowrap">✨ Write caption</button></div></div>
+          <div class="field"><label>Caption <span class="muted">(write your own, or let the AI write it, then edit)</span></label>
+            <textarea id="uCap" rows="8" placeholder="First line = the hook…"></textarea></div>
+          <div class="field" style="max-width:320px"><label>Instagram</label><select id="uType"><option value="post">Feed post / Reel</option><option value="story">Story</option></select></div>
+        </div>
         <div id="optProduct" class="hide">
           <div class="field"><label>Product <span class="muted">(click one, or let the AI pick)</span></label><div id="pdPick" class="pgrid"></div></div>
           <div class="grid g2">
@@ -71,7 +82,7 @@
           <div class="field hide" id="optScenes"><label>Scenes</label><input id="cScenes" type="number" min="3" max="10" value="5"></div>
           <div class="field hide" id="optVoice"><label>Voiceover</label><select id="cVoice"><option value="1">AI voiceover</option><option value="0">Music / silent</option></select></div>
         </div>
-        <div class="field" style="max-width:160px"><label>How many</label><input id="cCount" type="number" min="1" max="10" value="1"></div>
+        <div class="field" style="max-width:160px" id="cCountW"><label>How many</label><input id="cCount" type="number" min="1" max="10" value="1"></div>
         <div class="field"><label>Post to</label><div class="chips" id="cAccounts"></div></div>
         <div class="grid g2">
           <div class="field"><label>When</label>

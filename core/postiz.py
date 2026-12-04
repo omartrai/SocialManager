@@ -80,10 +80,11 @@ def _short(caption, limit=280):
     return out
 
 
-def _settings(acc, is_video, title):
+def _settings(acc, is_video, title, post_type="post"):
     ident = acc.get("provider") or acc["platform"]
     if ident in ("instagram", "instagram-standalone"):
-        return {"__type": ident, "post_type": "post", "collaborators": []}
+        return {"__type": ident, "post_type": post_type if post_type in ("post", "story") else "post",
+                "collaborators": []}
     if ident == "tiktok":
         s = {
             "__type": "tiktok",
@@ -104,7 +105,7 @@ def _settings(acc, is_video, title):
     return {"__type": ident}
 
 
-def create_post(caption, media, accounts, fmt, title="", alt_texts=None):
+def create_post(caption, media, accounts, fmt, title="", alt_texts=None, post_type="post"):
     """media: list of ({id,path}, type). Sends to Postiz for immediate publishing."""
     is_video = fmt == "video"
     images = [m for m, _ in media]
@@ -124,7 +125,7 @@ def create_post(caption, media, accounts, fmt, title="", alt_texts=None):
         posts.append({
             "integration": {"id": a["id"]},
             "value": [{"content": content, "image": media_for}],
-            "settings": _settings(a, is_video, title or _strip_tags(caption)[:90]),
+            "settings": _settings(a, is_video, title or _strip_tags(caption)[:90], post_type),
         })
     if not posts:
         raise PostizError("No compatible channels selected. " + "; ".join(skipped))

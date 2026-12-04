@@ -105,6 +105,13 @@ $$("#fmtSeg button").forEach(b => b.onclick = () => {
   $("#optScenes").classList.toggle("hide", fmt !== "video"); $("#optVoice").classList.toggle("hide", fmt !== "video");
   $("#optPoster").classList.toggle("hide", fmt !== "poster"); $("#optGeneric").classList.toggle("hide", ["poster", "product"].includes(fmt));
   $("#optProduct").classList.toggle("hide", fmt !== "product");
+  const up = fmt === "upload";
+  $("#optUpload").classList.toggle("hide", !up); $("#cTopicW").classList.toggle("hide", up); $("#cCountW").classList.toggle("hide", up);
+  if (up) $("#optGeneric").classList.add("hide");
+  $("#cGo").textContent = up ? "Create post" : "Generate";
+  $("#cMode").options[0].text = up ? "Save it, I review it in the Queue" : "Generate, then I review it";
+  $("#cMode").options[1].text = up ? "Publish right away" : "Generate and publish right away";
+  $("#cMode").options[2].text = up ? "Schedule for…" : "Generate and schedule for…";
   if (typeof syncStory === "function") { const so = $("#storyOpts"); (fmt === "poster" ? $("#optPoster") : $("#optProduct")).appendChild(so); syncStory(); }
 });
 $("#pzSubject").onchange = () => { const v = $("#pzSubject").value; $("#pzRouteW").classList.toggle("hide", v !== "route"); $("#pzPeakW").classList.toggle("hide", v !== "peak"); $("#pzPlaceW").classList.toggle("hide", v === "route" || v === "peak"); };
@@ -118,7 +125,50 @@ function renderPosterOptions() {
   $("#pzPeaks").innerHTML = ((p?.brand.peaks) || []).map(x => `<option>${esc(String(x).split("|")[0].trim())}</option>`).join("");
 }
 $("#cMode").onchange = e => { $("#cAtWrap").classList.toggle("hide", e.target.value !== "at"); if (e.target.value === "at" && !$("#cAt").value) $("#cAt").value = localInput(); };
+// ---------------------------------------------------------------- my content (own photos / video)
+let uFiles = [];
+function setUploads(list) {
+  const all = [...list];
+  const vids = all.filter(f => f.type.startsWith("video") || /\.(mp4|mov|m4v)$/i.test(f.name));
+  if (vids.length && all.length > 1) { toast("Choose either one video, or up to 10 photos", true); return; }
+  if (all.length > 10) { toast("10 photos at most", true); return; }
+  uFiles = all;
+  $("#uDropTxt").textContent = all.length ? (vids.length ? "1 video · Reel" : `${all.length} photo(s)${all.length > 1 ? " · carousel" : ""}`) + " · tap to change" : "Tap to choose files, or drop them here";
+  $("#uPrev").innerHTML = all.map(f => { const u = URL.createObjectURL(f); return f.type.startsWith("video") || /\.(mp4|mov|m4v)$/i.test(f.name) ? `<video src="${u}" muted playsinline controls></video>` : `<img src="${u}">`; }).join("");
+}
+$("#uFiles").onchange = e => setUploads(e.target.files);
+$("#uDrop").ondragover = e => { e.preventDefault(); $("#uDrop").classList.add("over"); };
+$("#uDrop").ondragleave = () => $("#uDrop").classList.remove("over");
+$("#uDrop").ondrop = e => { e.preventDefault(); $("#uDrop").classList.remove("over"); setUploads(e.dataTransfer.files); };
+$("#uAi").onclick = async () => {
+  const about = $("#uAbout").value.trim();
+  if (!about) return toast("Describe the photo or video first", true);
+  const isVid = uFiles.some(f => f.type.startsWith("video") || /\.(mp4|mov|m4v)$/i.test(f.name));
+  const kind = $("#uType").value === "story" ? "story" : isVid ? "video" : uFiles.length > 1 ? "carousel" : "photo";
+  $("#uAi").disabled = true; $("#uAi").textContent = "Writing…";
+  try { const r = await api("/api/caption", { method: "POST", body: { profile_id: +$("#cProfile").value, about, kind } }); $("#uCap").value = r.caption; toast("Caption ready: edit it as you like"); }
+  catch (e) { toast(e.message, true); } finally { $("#uAi").disabled = false; $("#uAi").textContent = "✨ Write caption"; }
+};
+async function createUpload() {
+  const mode = $("#cMode").value, accounts = chosen($("#cAccounts"));
+  if (!uFiles.length) return toast("Add your photos or video first", true);
+  if (mode !== "review" && !accounts.length) return toast("Pick at least one account to publish to", true);
+  if (mode !== "review" && $("#uType").value !== "story" && !$("#uCap").value.trim()) return toast("Write a caption first (or tap ✨ Write caption)", true);
+  const fd = new FormData();
+  uFiles.forEach(f => fd.append("files", f));
+  fd.append("profile_id", $("#cProfile").value); fd.append("caption", $("#uCap").value); fd.append("accounts", JSON.stringify(accounts));
+  fd.append("mode", mode); fd.append("post_type", $("#uType").value); fd.append("topic", $("#uAbout").value.trim());
+  if (mode === "at") fd.append("scheduled_at", toIso($("#cAt").value) || "");
+  $("#cGo").disabled = true; $("#cGo").textContent = "Uploading…";
+  try {
+    await api("/api/posts/upload", { method: "POST", body: fd });
+    toast(mode === "review" ? "Saved: it's in the Queue, To review" : mode === "now" ? "Publishing within 30 s" : "Scheduled");
+    setUploads([]); $("#uFiles").value = ""; $("#uCap").value = ""; $("#uAbout").value = ""; loadRecent();
+  } catch (e) { toast(e.message, true); } finally { $("#cGo").disabled = false; $("#cGo").textContent = "Create post"; }
+}
+
 $("#cGo").onclick = async () => {
+  if (fmt === "upload") return createUpload();
   const mode = $("#cMode").value, accounts = chosen($("#cAccounts"));
   if (mode !== "review" && !accounts.length) return toast("Pick at least one account to auto-publish", true);
   const body = {
@@ -134,15 +184,16 @@ $("#cGo").onclick = async () => {
   catch (e) { toast(e.message, true); } finally { $("#cGo").disabled = false; }
 };
 
+const isVid = p => p.format === "video" || (p.media || []).some(f => /\.mp4$/i.test(f));
 function thumb(p) {
   if (!p.media?.length) return "";
-  return `/media/post_${p.id}/${p.format === "video" ? "cover.jpg" : p.media[0]}?v=${encodeURIComponent(p.updated_at)}`;
+  return `/media/post_${p.id}/${isVid(p) ? "cover.jpg" : p.media[0]}?v=${encodeURIComponent(p.updated_at)}`;
 }
 function badge(p) { return `<span class="badge st-${p.status}">${["generating", "publishing"].includes(p.status) ? '<span class="spin"></span> ' : ""}${{ draft: "to review", published: "sent" }[p.status] || p.status}</span>`; }
 function card(p) {
   const when = p.status === "published" ? "Sent " + fmtDate(p.published_at) : p.status === "scheduled" ? "⏰ " + fmtDate(p.scheduled_at) : fmtDate(p.created_at);
   const busy = ["generating", "publishing"].includes(p.status);
-  return `<div class="post" data-id="${p.id}"><div class="thumb" style="background-image:url('${thumb(p)}')">${badge(p)}<span class="badge fmt">${p.format}${p.source === "autopilot" ? " · auto" : ""}</span>${busy ? "" : `<input type="checkbox" class="pick" title="Select"><button class="del" title="Delete">✕</button>`}</div>
+  return `<div class="post" data-id="${p.id}"><div class="thumb" style="background-image:url('${thumb(p)}')">${badge(p)}<span class="badge fmt">${p.format === "upload" ? "my content" : p.format}${p.source === "autopilot" ? " · auto" : ""}</span>${busy ? "" : `<input type="checkbox" class="pick" title="Select"><button class="del" title="Delete">✕</button>`}</div>
     <div class="meta"><div class="t">${esc(p.topic || "…")}</div><div class="s">${esc(profById(p.profile_id)?.name || "deleted profile")} · ${esc(accIcons(p.accounts) || "no accounts")}</div><div class="s">${esc(when)}</div>${p.error ? `<div class="s st-failed">${esc(p.error).slice(0, 140)}</div>` : ""}</div></div>`;
 }
 function bindCards(el) {
@@ -200,7 +251,7 @@ const refresh = () => $("#tab-queue").classList.contains("hide") ? loadRecent() 
 async function openPost(id) {
   const { post: p } = await api("/api/posts/" + id);
   const m = $("#modalBody"), v = encodeURIComponent(p.updated_at);
-  const media = p.format === "video"
+  const media = isVid(p)
     ? (p.media?.length ? `<video src="/media/post_${p.id}/video.mp4?v=${v}" controls playsinline></video>` : "")
     : (p.media || []).map(f => `<img src="/media/post_${p.id}/${f}?v=${v}">`).join("");
   const editable = ["draft", "scheduled", "failed"].includes(p.status);
@@ -219,7 +270,7 @@ async function openPost(id) {
         <div class="row">
           ${editable ? `<button class="btn primary" id="mNow">Publish now</button><button class="btn" id="mSched">Schedule</button>` : ""}
           ${p.status === "scheduled" ? `<button class="btn" id="mUnsched">Back to review</button>` : ""}
-          ${editable ? `<button class="btn" id="mSave">Save edits</button><button class="btn" id="mRegen">Regenerate</button>` : ""}
+          ${editable ? `<button class="btn" id="mSave">Save edits</button>${p.format === "upload" ? "" : `<button class="btn" id="mRegen">Regenerate</button>`}` : ""}
           ${!["generating", "publishing"].includes(p.status) ? `<button class="btn danger" id="mDel">Delete</button>` : ""}
         </div>
         ${p.result ? `<details style="margin-top:12px"><summary class="muted">Postiz response</summary><pre>${esc(JSON.stringify(p.result, null, 2))}</pre></details>` : ""}

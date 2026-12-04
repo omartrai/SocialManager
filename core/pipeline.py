@@ -208,6 +208,9 @@ def create(profile_id, fmt, topic="", accounts=None, options=None, source="manua
 
 
 def regenerate(pid):
+    p0 = db.get_post(pid)
+    if p0 and p0["format"] == "upload":
+        raise ValueError("This post uses your own files: nothing to regenerate")
     p = db.get_post(pid)
     if not p or p["status"] in ("generating", "publishing", "published"):
         raise ValueError("Post cannot be regenerated in its current state")
@@ -849,7 +852,11 @@ def publish(pid):
         uploaded = [postiz.upload(d / m, f"studio_{pid}_{m}") for m in p["media"]]
         c = p["content"] or {}
         title = c.get("title") or c.get("hook") or ((c.get("slides") or [{}])[0].get("title")) or p["topic"]
-        res = postiz.create_post(p["caption"], uploaded, p["accounts"], p["format"], title=title)
+        fmt = p["format"]
+        if fmt == "upload":
+            fmt = "video" if any(str(m).lower().endswith(".mp4") for m in p["media"]) else "image"
+        res = postiz.create_post(p["caption"], uploaded, p["accounts"], fmt, title=title,
+                                 post_type=(p["options"] or {}).get("post_type", "post"))
         warnings = (p["warnings"] or []) + [f"Skipped: {s}" for s in res["skipped"]]
         db.update_post(pid, status="published", published_at=db.utcnow(), result=res, external_id=res["id"],
                        warnings=warnings, error=None)
