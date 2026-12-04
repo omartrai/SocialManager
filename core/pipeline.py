@@ -154,7 +154,7 @@ def _inspiration_refs(b, k=2):
 def _rewrite_caption(body, problems, b):
     out = llm.chat([
         {"role": "system", "content": "You edit Instagram captions. Reply with the caption text only."},
-        {"role": "user", "content": f"Rewrite this caption in {b.get('language', 'English')} for {b['name']}, refer to the shop only by its exact full name "Noria Prints" (never "Noria" alone), keeping its "
+        {"role": "user", "content": f"Rewrite this caption in {b.get('language', 'English')} for {b['name']}, refer to the shop only by its exact full name Noria Prints, never Noria alone, keeping its "
                                     f"meaning, facts and call to action ({b.get('cta', '')}).\nFix these problems:\n{problems}"
                                     f"\n\n{quality.CAPTION_RULES}\nDo NOT add hashtags.\n\nCaption:\n{body}"},
     ], temperature=0.5, max_tokens=900)
