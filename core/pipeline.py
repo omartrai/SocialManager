@@ -556,39 +556,30 @@ def _make_product_media(prof, content, opts, out_dir):
     output = opts.get("output") or "carousel"
     if output == "story":
         return _make_story(img, prof, content, opts, out_dir)
-    mode = opts.get("mode") or ("ai_variant" if config.FAL_KEY else "exact")
-    variant = content.get("variant") if isinstance(content.get("variant"), dict) else {}
-    city = pk.get("city") or ""
-    palette = pk.get("palette") or ""
-    content.update(city=city, palette=palette, frame=frame, rooms=rooms)
+    # The uploaded artwork is the source of truth. AI creates an empty room only;
+    # the original poster is composited into that room afterwards by Pillow.
+    mode = opts.get("mode") or ("ai_scene" if config.IMAGE_PROVIDER != "none" else "exact")
+    if mode not in ("ai_scene", "exact"):
+        mode = "ai_scene" if config.IMAGE_PROVIDER != "none" else "exact"
+    content.update(frame=frame, rooms=rooms)
     size = (1080, 1920) if output == "reel" else (1080, 1350)
-    aspect = "9:16" if output == "reel" else "4:5"
 
     shots = []
-    for i, sc in enumerate(scenes[: (1 if output == "single" else 2)]):  # noqa: B007
-        shot = None
-        if mode in ("ai_scene", "ai_variant"):
+    for i, sc in enumerate(scenes[: (1 if output == "single" else 2)]):
+        room = None
+        if mode == "ai_scene" and config.IMAGE_PROVIDER != "none":
             try:
-                prompt = _variant_prompt(prod, sc, frame, city, palette, variant, b, pk.get("lang") or "fr",
-                                         pk.get("typo")) if mode == "ai_variant" \
-                    else _scene_prompt(sc, frame)
-                shot = images.edit_with_reference(prompt, [img], aspect)
-                from PIL import ImageOps
-
-                shot = ImageOps.fit(shot, size, Image.LANCZOS)
-            except Exception as e:  # noqa: BLE001
-                warnings.append(f"AI scene failed, used an exact mockup instead ({str(e)[:160]})")
-                mode = "exact"
-        if mode == "ai_variant":
-            content["topic"] = f"{prod['name'].split(':')[0]} · {city}"
-        if shot is None:
-            room = None
-            if config.IMAGE_PROVIDER != "none":
                 room, warn = images.generate(posters.ai_room_prompt(), size[0], size[1], b)
                 if warn:
+                    warnings.append(f"AI room generation warning: {str(warn)[:140]}")
                     room = None
-            shot = posters.mockup(img, _r.choice(["sunlit", "tiles", "gallery", "concrete"]), size=size,
-                                  poster_h_frac=0.5 if output == "reel" else 0.6, background=room)
+            except Exception as e:  # noqa: BLE001
+                warnings.append(f"AI room failed; used a built-in room instead ({str(e)[:140]})")
+                room = None
+        shot = posters.mockup(
+            img, _r.choice(["sunlit", "tiles", "gallery", "concrete"]), size=size,
+            poster_h_frac=0.5 if output == "reel" else 0.6, background=room,
+        )
         shots.append(shot)
     content["mode"] = mode
 
