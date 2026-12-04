@@ -13,7 +13,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 
 app = Flask(__name__)
 app.secret_key = config.SECRET_KEY
-app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax", MAX_CONTENT_LENGTH=50 * 1024 * 1024)
+app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax", MAX_CONTENT_LENGTH=200 * 1024 * 1024)
 
 db.init()
 if os.getenv("DISABLE_SCHEDULER") != "1":
@@ -34,6 +34,12 @@ def login_required(fn):
 
 def body():
     return request.get_json(silent=True) or {}
+
+
+@app.errorhandler(413)
+def request_too_large(_error):
+    limit_mb = app.config["MAX_CONTENT_LENGTH"] // (1024 * 1024)
+    return jsonify(error=f"Upload too large. The total request must be {limit_mb} MB or less. Try uploading fewer or smaller images."), 413
 
 
 @app.get("/health")
