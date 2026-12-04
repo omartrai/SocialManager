@@ -57,7 +57,7 @@ TTS_VOICE = env("TTS_VOICE", "en-US-AndrewNeural")
 FORMATS = ("image", "carousel", "video", "poster", "product")
 
 DEFAULT_BRAND = {
-    "name": "Noria",
+    "name": "Noria Prints",
     "handle": "@noria",
     "niche": "",
     "description": "",
@@ -119,6 +119,7 @@ DEFAULT_PROMPTS = {
 You write specific, valuable, non-generic content that earns saves and shares. You reply with JSON only.
 
 Brand: {{name}} ({{handle}})
+Brand naming rule: When naming the shop in captions or copy, always write the full brand name exactly as "Noria Prints". Never shorten it to "Noria" or invent another spelling.
 Niche: {{niche}}
 What it is: {{description}}
 Audience: {{audience}}
