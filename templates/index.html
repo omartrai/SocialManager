@@ -42,7 +42,7 @@
         <div id="optProduct" class="hide">
           <div class="field"><label>Product <span class="muted">(click one, or let the AI pick)</span></label><div id="pdPick" class="pgrid"></div></div>
           <div class="grid g2">
-            <div class="field"><label>Scene</label><select id="pdMode"><option value="ai_variant">New version: this design for another city, names and colours (fal.ai)</option><option value="ai_scene">This exact poster in a lifestyle photo (fal.ai)</option><option value="exact">Exact file framed in a drawn room (no AI)</option></select></div>
+            <div class="field"><label>Scene</label><select id="pdMode"><option value="ai_scene">AI lifestyle room + exact original poster (fal.ai)</option><option value="exact">Exact original poster in a drawn room (no AI)</option></select></div>
             <div class="field"><label>Post as</label><select id="pdOutput"><option value="carousel">Carousel: 2 scenes, product, CTA</option><option value="single">Single scene</option><option value="reel">Reel 9:16 (slideshow)</option><option value="story">Story reel: 4-shot scenario</option></select></div>
           </div>
           <div class="grid g2 hide" id="storyOpts">
@@ -223,10 +223,10 @@
     </div>
     <div class="card" style="margin-top:16px">
       <h2>Products: your poster designs</h2>
-      <p class="muted">The real designs you sell. "Product" posts pick one of these and fal.ai stages it in a lifestyle photo. Upload sharp exports (1500px+ tall is best) and give each a short description: the AI uses it to pick the product and write the caption.</p>
+      <p class="muted">The real designs you sell. Upload your original PNG files (transparent backgrounds are supported). AI generates only the empty room; Social Manager then composites your exact poster artwork into the scene. The artwork itself is never sent for AI redesign. Upload sharp exports (1500px+ tall is best) and add a short description.</p>
       <div id="productList" class="pgrid big"></div>
       <div class="grid g3" style="margin-top:14px">
-        <div class="field"><label>Images</label><input type="file" id="pFiles" accept="image/*" multiple></div>
+        <div class="field"><label>Images</label><input type="file" id="pFiles" accept="image/png,image/jpeg,image/webp" multiple></div>
         <div class="field"><label>Type</label><select id="pKind"><option value="city">City map</option><option value="couple">Couple / love</option><option value="sky">Star map</option><option value="race">Race / marathon</option><option value="trail">Trail</option><option value="other">Other</option></select></div>
         <div class="field"><label>Description <span class="muted">(optional)</span></label><input id="pDesc" placeholder="e.g. Rabat map in navy, gift for…"></div>
       </div>

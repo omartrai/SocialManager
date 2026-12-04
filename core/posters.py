@@ -566,6 +566,11 @@ def _light_and_leaves(img, seed):
 def _frame(poster, style, ph):
     pw = int(poster.width * ph / poster.height)
     p = poster.resize((pw, ph), Image.LANCZOS)
+    if "A" in p.getbands():
+        # Transparent PNG exports sit on clean paper; preserve their alpha artwork.
+        paper = Image.new("RGB", p.size, (250, 249, 246))
+        paper.paste(p, (0, 0), p.getchannel("A"))
+        p = paper
     t = max(8, int(pw * 0.028))
     mat = int(pw * 0.075) if style == "black_mat" else 0
     fw, fh = pw + 2 * (t + mat), ph + 2 * (t + mat)
