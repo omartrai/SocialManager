@@ -48,6 +48,7 @@ def init():
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 name TEXT, kind TEXT, description TEXT, file TEXT, uses INTEGER DEFAULT 0, created_at TEXT
             );
+            CREATE TABLE IF NOT EXISTS mockups (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, file TEXT, uses INTEGER DEFAULT 0, created_at TEXT);
             CREATE INDEX IF NOT EXISTS idx_posts_status ON posts(status, scheduled_at);
             """
         )
@@ -266,6 +267,23 @@ def delete_product(pid):
     with conn() as c:
         c.execute("DELETE FROM products WHERE id=?", (pid,))
 
+
+# ---------------------------------------------------------------- mockup library
+def list_mockups():
+    with conn() as c:
+        return [dict(r) for r in c.execute("SELECT * FROM mockups ORDER BY id").fetchall()]
+
+def add_mockup(name, file):
+    with conn() as c:
+        return c.execute("INSERT INTO mockups(name,file,created_at) VALUES(?,?,?)", (name, file, utcnow())).lastrowid
+
+def use_mockup(mid):
+    with conn() as c:
+        c.execute("UPDATE mockups SET uses=uses+1 WHERE id=?", (mid,))
+
+def delete_mockup(mid):
+    with conn() as c:
+        c.execute("DELETE FROM mockups WHERE id=?", (mid,))
 
 # ---------------------------------------------------------------- routes
 def list_routes(with_points=False):

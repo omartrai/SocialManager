@@ -91,22 +91,29 @@ def _make_story(ref, prof, content, opts, out_dir):
     motion = opts.get("motion") or "first"  # none | first | all
     texts = [t for t in (content.get("story_texts") or []) if isinstance(t, str)] + [""] * 4
     warnings, scenes, prev = [], [], None
+    custom_mockups = db.list_mockups()
+    import random as _r
+    from PIL import Image, ImageOps
     for i, (shot, move) in enumerate(sc["shots"]):
         img = None
-        try:
-            refs = [ref] + ([prev] if prev is not None else [])
-            img = images.edit_with_reference(stories.shot_prompt(shot, b["name"]), refs, "9:16")
-            from PIL import Image, ImageOps
-
-            img = ImageOps.fit(img, (1080, 1920), Image.LANCZOS)
-            prev = img
-        except Exception as e:  # noqa: BLE001
-            if not warnings:
-                warnings.append(f"AI story shot failed, used a mockup instead ({str(e)[:150]})")
-            img = posters.mockup(ref, ["sunlit", "tiles", "gallery", "concrete"][i % 4], size=(1080, 1920),
-                                 poster_h_frac=0.5)
+        if custom_mockups:
+            mock = min(custom_mockups, key=lambda m: (m["uses"], _r.random()))
+            with Image.open(config.MOCKUPS_DIR / mock["file"]) as bg:
+                img = posters.mockup(ref, "gallery", size=(1080, 1920), poster_h_frac=0.5, background=bg.copy())
+            db.use_mockup(mock["id"])
+        else:
+            try:
+                refs = [ref] + ([prev] if prev is not None else [])
+                img = images.edit_with_reference(stories.shot_prompt(shot, b["name"]), refs, "9:16")
+                img = ImageOps.fit(img, (1080, 1920), Image.LANCZOS)
+                prev = img
+            except Exception as e:  # noqa: BLE001
+                if not warnings:
+                    warnings.append(f"AI story shot failed, used a mockup instead ({str(e)[:150]})")
+                img = posters.mockup(ref, ["sunlit", "tiles", "gallery", "concrete"][i % 4], size=(1080, 1920),
+                                     poster_h_frac=0.5)
         scene = {"image": img, "text": texts[i], "narration": texts[i], "no_handle": True}
-        if motion == "all" or (motion == "first" and i == 0):
+        if not custom_mockups and (motion == "all" or (motion == "first" and i == 0)):
             try:
                 scene["clip"] = images.animate(img, f"{move}. Keep the framed poster's artwork unchanged.",
                                                out_dir / f"clip{i}.mp4")
@@ -566,9 +573,15 @@ def _make_product_media(prof, content, opts, out_dir):
     size = (1080, 1920) if output == "reel" else (1080, 1350)
 
     shots = []
+    custom_mockups = db.list_mockups()
     for i, sc in enumerate(scenes[: (1 if output == "single" else 2)]):
         room = None
-        if mode == "ai_scene" and config.IMAGE_PROVIDER != "none":
+        if custom_mockups:
+            mock = min(custom_mockups, key=lambda m: (m["uses"], _r.random()))
+            with Image.open(config.MOCKUPS_DIR / mock["file"]) as bg:
+                room = bg.copy()
+            db.use_mockup(mock["id"])
+        elif mode == "ai_scene" and config.IMAGE_PROVIDER != "none":
             try:
                 room, warn = images.generate(posters.ai_room_prompt(), size[0], size[1], b)
                 if warn:

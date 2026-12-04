@@ -65,7 +65,7 @@ async function loadState(keepProfile = true) {
   $("#qProfile").innerHTML = profileOptions($("#qProfile").value, true);
   syncCreateAccounts();
   if (!keepProfile || !profById(curProfile)) curProfile = S.profiles[0]?.id;
-  renderProfiles(); renderAutopilot(); renderSetup(); renderPosterOptions(); renderRoutes(); renderProducts();
+  renderProfiles(); renderAutopilot(); renderSetup(); renderPosterOptions(); renderRoutes(); renderProducts(); renderMockups();
   if (!window._fmtInit) { window._fmtInit = true; selectFormat(profById($("#cProfile").value)?.brand.default_format || "poster"); }
 }
 
@@ -410,6 +410,27 @@ $("#pUpload").onclick = async () => {
   $("#pUpload").disabled = true;
   try { const r = await api("/api/products", { method: "POST", body: fd }); toast(`${r.ids.length} product(s) added`); $("#pFiles").value = ""; $("#pDesc").value = ""; loadState(); }
   catch (e) { toast(e.message, true); } finally { $("#pUpload").disabled = false; }
+};
+function renderMockups() {
+  const list = S.mockups || [];
+  $("#mockupList").innerHTML = list.map(m => '<div class="pcard"><img src="/mockups/' + esc(m.file) + '" loading="lazy" alt="' + esc(m.name) + '">' +
+    '<button class="btn sm danger x" data-del-mockup="' + m.id + '" title="Remove mockup">✕</button>' +
+    '<div class="pm"><b>' + esc(m.name) + '</b><span class="muted">Used ' + m.uses + '×</span></div></div>').join("") ||
+    '<p class="muted">No custom mockups yet. Built-in scenes will be used until you add your own.</p>';
+  $("#mockupList [data-del-mockup]").forEach(b => b.onclick = async () => {
+    if (!confirm("Remove this mockup?")) return;
+    await api("/api/mockups/" + b.dataset.delMockup, { method: "DELETE" }); loadState();
+  });
+}
+$("#mUpload").onclick = async () => {
+  const files = $("#mFiles").files; if (!files.length) return toast("Choose mockup images", true);
+  const fd = new FormData(); [...files].forEach(f => fd.append("files", f));
+  $("#mUpload").disabled = true;
+  try {
+    const r = await api("/api/mockups", { method: "POST", body: fd });
+    toast(r.ids.length + " mockup(s) added" + (r.rejected && r.rejected.length ? "; " + r.rejected.length + " rejected" : ""));
+    $("#mFiles").value = ""; loadState();
+  } catch (e) { toast(e.message, true); } finally { $("#mUpload").disabled = false; }
 };
 function renderRoutes() {
   const list = S.routes || [];
