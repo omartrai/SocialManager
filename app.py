@@ -206,18 +206,29 @@ def upload_products():
     files = request.files.getlist("files")
     if not files:
         return jsonify(error="Choose at least one image"), 400
-    added = []
+    added, rejected = [], []
     for f in files:
         try:
-            im = Image.open(f.stream).convert("RGB")
+            im = Image.open(f.stream)
+            im.load()
+            image_format = (im.format or "").upper()
+            if image_format not in ("PNG", "JPEG", "WEBP"):
+                rejected.append(f.filename or "Unknown file")
+                continue
+            # Keep PNG artwork losslessly, including its alpha channel. Never flatten it to JPEG.
+            if image_format == "PNG":
+                fn = f"{uuid.uuid4().hex[:12]}.png"
+                im.save(config.PRODUCTS_DIR / fn, format="PNG", optimize=True)
+            else:
+                fn = f"{uuid.uuid4().hex[:12]}.jpg"
+                im.convert("RGB").save(config.PRODUCTS_DIR / fn, format="JPEG", quality=95)
         except Exception:  # noqa: BLE001
+            rejected.append(f.filename or "Invalid image")
             continue
         name = request.form.get("name") if len(files) == 1 and request.form.get("name") else \
             (f.filename or "Product").rsplit(".", 1)[0].replace("_", " ").replace("-", " ")
-        fn = f"{uuid.uuid4().hex[:12]}.jpg"
-        im.save(config.PRODUCTS_DIR / fn, quality=95)
         added.append(db.add_product(name, request.form.get("kind", "city"), request.form.get("description", ""), fn))
-    return jsonify(ids=added)
+    return jsonify(ids=added, rejected=rejected)
 
 
 @app.patch("/api/products/<int:pid>")
