@@ -92,11 +92,12 @@ def _make_story(ref, prof, content, opts, out_dir):
     texts = [t for t in (content.get("story_texts") or []) if isinstance(t, str)] + [""] * 4
     warnings, scenes, prev = [], [], None
     custom_mockups = db.list_mockups()
+    import random as _r
     from PIL import Image, ImageOps
     for i, (shot, move) in enumerate(sc["shots"]):
         img = None
         if custom_mockups:
-            mock = min(custom_mockups, key=lambda m: (m["uses"], random.random()))
+            mock = min(custom_mockups, key=lambda m: (m["uses"], _r.random()))
             with Image.open(config.MOCKUPS_DIR / mock["file"]) as bg:
                 img = posters.mockup(ref, "gallery", size=(1080, 1920), poster_h_frac=0.5, background=bg.copy())
             db.use_mockup(mock["id"])
