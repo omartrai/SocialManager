@@ -95,6 +95,7 @@ def state():
         prompt_vars=config.PROMPT_VARS,
         routes=db.list_routes(),
         products=db.list_products(),
+        mockups=db.list_mockups(),
         poster_options={"themes": {k: v["name"] for k, v in maprender.THEMES.items()},
                         "layouts": posters.LAYOUTS, "scenes": posters.SCENES},
         schemas=config.SCHEMAS,
@@ -236,6 +237,50 @@ def upload_products():
         added.append(db.add_product(name, request.form.get("kind", "city"), request.form.get("description", ""), fn))
     return jsonify(ids=added, rejected=rejected)
 
+
+@app.get("/mockups/<path:fname>")
+@login_required
+def mockup_file(fname):
+    return send_from_directory(config.MOCKUPS_DIR, fname)
+
+@app.post("/api/mockups")
+@login_required
+def upload_mockups():
+    import uuid
+    from PIL import Image
+    files = request.files.getlist("files")
+    if not files:
+        return jsonify(error="Choose at least one mockup image"), 400
+    added, rejected = [], []
+    for f in files:
+        try:
+            im = Image.open(f.stream)
+            im.load()
+            image_format = (im.format or "").upper()
+            if image_format not in ("PNG", "JPEG", "WEBP"):
+                rejected.append(f.filename or "Unknown file")
+                continue
+            ext = "png" if image_format == "PNG" else "jpg"
+            fn = uuid.uuid4().hex[:12] + "." + ext
+            if ext == "png":
+                im.save(config.MOCKUPS_DIR / fn, format="PNG", optimize=True)
+            else:
+                im.convert("RGB").save(config.MOCKUPS_DIR / fn, format="JPEG", quality=92)
+        except Exception:  # noqa: BLE001
+            rejected.append(f.filename or "Invalid image")
+            continue
+        name = (f.filename or "Mockup").rsplit(".", 1)[0].replace("_", " ").replace("-", " ")
+        added.append(db.add_mockup(name, fn))
+    return jsonify(ids=added, rejected=rejected)
+
+@app.delete("/api/mockups/<int:mid>")
+@login_required
+def remove_mockup(mid):
+    m = next((x for x in db.list_mockups() if x["id"] == mid), None)
+    if m:
+        db.delete_mockup(mid)
+        (config.MOCKUPS_DIR / m["file"]).unlink(missing_ok=True)
+    return jsonify(ok=True)
 
 @app.patch("/api/products/<int:pid>")
 @login_required
