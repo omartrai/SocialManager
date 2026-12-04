@@ -566,9 +566,15 @@ def _make_product_media(prof, content, opts, out_dir):
     size = (1080, 1920) if output == "reel" else (1080, 1350)
 
     shots = []
+    custom_mockups = db.list_mockups()
     for i, sc in enumerate(scenes[: (1 if output == "single" else 2)]):
         room = None
-        if mode == "ai_scene" and config.IMAGE_PROVIDER != "none":
+        if custom_mockups:
+            mock = min(custom_mockups, key=lambda m: (m["uses"], _r.random()))
+            with Image.open(config.MOCKUPS_DIR / mock["file"]) as bg:
+                room = bg.copy()
+            db.use_mockup(mock["id"])
+        elif mode == "ai_scene" and config.IMAGE_PROVIDER != "none":
             try:
                 room, warn = images.generate(posters.ai_room_prompt(), size[0], size[1], b)
                 if warn:
