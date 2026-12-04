@@ -8,8 +8,9 @@ DATA_DIR = Path(os.getenv("DATA_DIR", ROOT / "data"))
 MEDIA_DIR = DATA_DIR / "media"
 MUSIC_DIR = DATA_DIR / "music"
 PRODUCTS_DIR = DATA_DIR / "products"
+MOCKUPS_DIR = DATA_DIR / "mockups"
 DB_PATH = DATA_DIR / "studio.db"
-for d in (DATA_DIR, MEDIA_DIR, MUSIC_DIR, PRODUCTS_DIR):
+for d in (DATA_DIR, MEDIA_DIR, MUSIC_DIR, PRODUCTS_DIR, MOCKUPS_DIR):
     d.mkdir(parents=True, exist_ok=True)
 
 
