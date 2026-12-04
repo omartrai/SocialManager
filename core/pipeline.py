@@ -545,7 +545,8 @@ def _make_product_media(prof, content, opts, out_dir):
     pid = int(opts.get("product_id") or 0) or int(pk.get("product_id") or 0) or int(content.get("product_id") or 0)
     prod = db.get_product(pid) or min(prods, key=lambda p: (p["uses"], _r.random()))
     db.push_pick("product", prod["id"])
-    img = Image.open(config.PRODUCTS_DIR / prod["file"]).convert("RGB")
+    source = Image.open(config.PRODUCTS_DIR / prod["file"])
+    img = source.convert("RGBA" if "A" in source.getbands() else "RGB")
     db.use_product(prod["id"])
     content["product_id"], content["product"] = prod["id"], prod["name"]
     content["topic"] = content.get("topic") or prod["name"]
