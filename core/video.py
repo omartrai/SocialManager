@@ -34,6 +34,59 @@ def tts(text, voice, out_path):
         raise RuntimeError("TTS produced no audio")
 
 
+VOICES = {  # Edge TTS neural voices per brand language (used when the brand voice doesn't match the language)
+    "french": "fr-FR-HenriNeural", "français": "fr-FR-HenriNeural", "francais": "fr-FR-HenriNeural",
+    "arabic": "ar-MA-JamalNeural", "darija": "ar-MA-JamalNeural", "english": "en-US-AndrewNeural",
+    "spanish": "es-ES-AlvaroNeural",
+}
+
+
+def voice_for(brand):
+    """Brand voice, unless it was left on the English default while the brand writes in another language."""
+    v = (brand.get("voice") or "").strip()
+    lang = (brand.get("language") or "").strip().lower()
+    want = VOICES.get(lang)
+    if want and (not v or v.split("-")[0].lower() != want.split("-")[0].lower()):
+        return want
+    return v or "en-US-AndrewNeural"
+
+
+def _ease(t):
+    return 4 * t * t * t if t < 0.5 else 1 - (-2 * t + 2) ** 3 / 2
+
+
+def reveal_clip(canvas, out_path, focus=(0.5, 0.42), z0=3.4, dur=4.6, hold=0.8):
+    """Pull-out reveal: start tight on a detail of the canvas (1080x1920 multiple) and ease out to the full frame.
+    Rendered frame by frame (no zoompan jitter). Returns out_path."""
+    from PIL import Image
+
+    cw, ch = canvas.size
+    total = int((dur + hold) * FPS)
+    move = int(dur * FPS)
+    p = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
+                          "-s", f"{render.VID_W}x{render.VID_H}", "-r", str(FPS), "-i", "-",
+                          "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", str(out_path)],
+                         stdin=subprocess.PIPE, stderr=subprocess.PIPE)
+    try:
+        for f in range(total):
+            t = _ease(min(f / max(move - 1, 1), 1.0))
+            z = z0 + (1.0 - z0) * t
+            ww, wh = cw / z, ch / z
+            cx = focus[0] * cw + (cw / 2 - focus[0] * cw) * t
+            cy = focus[1] * ch + (ch / 2 - focus[1] * ch) * t
+            x0 = min(max(cx - ww / 2, 0), cw - ww)
+            y0 = min(max(cy - wh / 2, 0), ch - wh)
+            fr = canvas.resize((render.VID_W, render.VID_H), Image.BILINEAR, box=(x0, y0, x0 + ww, y0 + wh))
+            p.stdin.write(fr.convert("RGB").tobytes())
+        p.stdin.close()
+        if p.wait() != 0:
+            raise RuntimeError(f"ffmpeg reveal failed: {p.stderr.read().decode()[-800:]}")
+    finally:
+        if p.poll() is None:
+            p.kill()
+    return out_path
+
+
 def _scene(bg, overlay, audio, dur, out, zoom_in):
     frames = max(int(dur * FPS), FPS)
     inc = 0.15 / frames
@@ -82,7 +135,7 @@ def build(scenes, brand, out_path, voiceover=True, music_path=None, title=None):
             if voiceover and sc.get("narration"):
                 try:
                     audio = tmp / f"a{i}.mp3"
-                    tts(sc["narration"], brand.get("voice") or "en-US-AndrewNeural", audio)
+                    tts(sc["narration"], voice_for(brand), audio)
                     dur = duration(audio) + 0.35
                 except Exception as e:  # noqa: BLE001
                     audio = None

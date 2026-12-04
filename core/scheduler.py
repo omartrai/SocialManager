@@ -20,14 +20,35 @@ def accounts_by_ids(ids):
 AUTONOMOUS_PLAN = {
     "enabled": True,
     "auto_approve": True,
-    # one post a day, evenings / lunch (Morocco time); products alternate with real map posters
+    # ONE post a day (Morocco time), Reels first: a new account only gets reach from Reels.
+    # 5 reels (pull-out map reveal, no AI credits needed) + 2 carousels (saves) a week.
     "slots": [
-        {"days": [0, 2, 4], "time": "19:30", "format": "product", "output": "carousel"},
-        {"days": [1, 3], "time": "13:00", "format": "poster", "output": "carousel"},
-        {"days": [5], "time": "18:00", "format": "product", "output": "story"},
-        {"days": [6], "time": "20:00", "format": "poster", "output": "single"},
+        {"days": [0], "time": "19:30", "format": "poster", "output": "reel"},
+        {"days": [1], "time": "13:00", "format": "product", "output": "carousel"},
+        {"days": [2], "time": "19:30", "format": "poster", "output": "reel"},
+        {"days": [3], "time": "19:30", "format": "product", "output": "reel"},
+        {"days": [4], "time": "13:00", "format": "poster", "output": "carousel"},
+        {"days": [5], "time": "18:00", "format": "product", "output": "reel"},
+        {"days": [6], "time": "20:00", "format": "poster", "output": "reel"},
     ],
 }
+
+
+def _reel_first_migration():
+    """Replace the old plan (up to 3 static posts a day) with the 1-a-day reel-first plan, once.
+    Keeps on/off, auto-approve, the profile and the channels of the existing slots."""
+    if db.get_setting("reel_first_plan_v1"):
+        return
+    ap = db.get_setting("autopilot", {}) or {}
+    old = ap.get("slots") or []
+    if old:
+        base = old[0]
+        ap["slots"] = [{**sl, "profile_id": base.get("profile_id"), "accounts": base.get("accounts") or [],
+                        "topic_hint": "", "voiceover": False} for sl in AUTONOMOUS_PLAN["slots"]]
+        db.set_setting("autopilot", ap)
+        db.set_setting("autopilot_previous_slots", old)  # kept so the old plan can be restored by hand
+        log.info("autopilot: switched %d old slots to the reel-first plan", len(old))
+    db.set_setting("reel_first_plan_v1", True)
 
 
 def bootstrap():
@@ -44,14 +65,17 @@ def bootstrap():
                     sl["output"] = "story"
             db.set_setting("autopilot", ap)
             db.set_setting("story_slot_migrated", True)
+        _reel_first_migration()
         return
     noria = next((p for p in db.list_profiles() if p["name"].lower().startswith("noria")), None)
     if noria and not (db.get_setting("autopilot", {}) or {}).get("slots"):
-        plan = {**AUTONOMOUS_PLAN, "slots": [{**s, "profile_id": noria["id"], "accounts": [], "topic_hint": ""}
+        plan = {**AUTONOMOUS_PLAN, "slots": [{**s, "profile_id": noria["id"], "accounts": [], "topic_hint": "",
+                                              "voiceover": False}
                                              for s in AUTONOMOUS_PLAN["slots"]]}
         db.set_setting("autopilot", plan)
         log.info("autonomous plan enabled for profile %s", noria["name"])
     db.set_setting("autonomy_seeded", True)
+    db.set_setting("reel_first_plan_v1", True)
 
 
 def sync_channels():

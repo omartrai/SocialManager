@@ -127,6 +127,25 @@ def _make_story(ref, prof, content, opts, out_dir):
     return ["video.mp4"], [], warnings + vw
 
 
+def _reveal_scenes(poster, out_dir, warnings):
+    """Free (no AI credits) hook for reels: start on the streets, pull out to the whole poster.
+    Motion in the first second is what keeps people watching; returns [] if rendering fails."""
+    from . import posters
+
+    try:
+        canvas = posters.flat(poster, size=(2160, 3840))
+        clip = video.reveal_clip(canvas, out_dir / "clip_reveal.mp4", focus=(0.5, 0.40))
+        return [{"image": posters.flat(poster, size=(1080, 1920)), "clip": clip}]
+    except Exception as e:  # noqa: BLE001
+        warnings.append(f"Reveal animation failed, used a still instead ({str(e)[:120]})")
+        return [{"image": posters.flat(poster, size=(1080, 1920))}]
+
+
+def _drop_clips(out_dir):
+    for f in out_dir.glob("clip*.mp4"):
+        f.unlink(missing_ok=True)
+
+
 def _inspiration_refs(b, k=2):
     """2 product designs (rotated) that every AI image of this brand takes its look from."""
     if not b.get("inspire_from_products", True) or not config.FAL_KEY:
@@ -217,6 +236,11 @@ def _generate(pid):
     wants_reel = fmt == "video" or opts.get("output") in ("reel", "story")
     if wants_reel:
         extra = (extra + "\n\n" if extra else "") + quality.hook_instruction()
+        if fmt == "poster" and opts.get("output") == "reel":
+            extra += ("\n\nThe reel opens tight on the streets / contour lines and pulls out to reveal the whole poster. "
+                      "The first on-screen text teases the place without naming it (a guessing game, e.g. "
+                      "'Tu reconnais cette ville ?'); the name is revealed by the poster itself. The caption invites "
+                      "people to answer in the comments, then gives the CTA.")
     if opts.get("output") == "story" and fmt in ("product", "poster"):
         from . import stories
 
@@ -594,16 +618,17 @@ def _make_product_media(prof, content, opts, out_dir):
 
     if output == "reel":
         sc = [{"image": shots[0]}]
-        if mode != "ai_variant":
-            sc.append({"image": posters.flat(img, size=size)})
+        if mode != "ai_variant":  # the real product file: open on a pull-out reveal of the design itself
+            sc = _reveal_scenes(img, out_dir, warnings) + sc
         if len(shots) > 1:
             sc.append({"image": shots[1]})
         texts = [t for t in (content.get("reel_texts") or []) if isinstance(t, str)] + ["", "", ""]
         for s_, t in zip(sc, texts):
             s_["text"], s_["narration"], s_["text_y"], s_["no_handle"] = t, t, 300, True
         music = video.pick_music(config.MUSIC_DIR) if b.get("music") else None
-        _, vw = video.build(sc, b, out_dir / "video.mp4", voiceover=bool(opts.get("voiceover")), music_path=music)
+        _, vw = video.build(sc, b, out_dir / "video.mp4", voiceover=bool(opts.get("voiceover")) or not music, music_path=music)
         shots[0].save(out_dir / "cover.jpg", quality=90)
+        _drop_clips(out_dir)
         return ["video.mp4"], [], warnings + vw
 
     media, alts = [], []
@@ -785,18 +810,18 @@ def _make_poster_media(prof, content, opts, out_dir):
     alts = []
 
     if output == "reel":
-        sc = [
+        sc = _reveal_scenes(poster, out_dir, warnings) + [
             {"image": posters.mockup(poster, scene, size=(1080, 1920), poster_h_frac=0.5, background=room)},
-            {"image": posters.flat(poster, size=(1080, 1920))},
             {"image": posters.detail(poster, size=(1080, 1920), zoom=0.36)},
         ]
         texts = [t for t in (content.get("reel_texts") or []) if isinstance(t, str)] + ["", "", ""]
         for s_, t in zip(sc, texts):
             s_["text"], s_["narration"], s_["text_y"], s_["no_handle"] = t, t, 300, True
         music = video.pick_music(config.MUSIC_DIR) if b.get("music") else None
-        _, vw = video.build(sc, b, out_dir / "video.mp4", voiceover=bool(opts.get("voiceover")), music_path=music, title=None)
+        _, vw = video.build(sc, b, out_dir / "video.mp4", voiceover=bool(opts.get("voiceover")) or not music, music_path=music, title=None)
         warnings += vw
         sc[0]["image"].save(out_dir / "cover.jpg", quality=90)
+        _drop_clips(out_dir)
         return ["video.mp4"], [], warnings
 
     mock = posters.mockup(poster, scene, background=room)

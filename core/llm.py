@@ -20,27 +20,30 @@ def chat(messages, temperature=0.8, max_tokens=2500):
         "HTTP-Referer": "https://github.com/omartrai/SocialManager",
         "X-Title": "Social Manager",
     }
-    body = {"model": config.LLM_MODEL, "messages": messages, "temperature": temperature, "max_tokens": max_tokens}
+    # LLM_MODEL may list fallbacks: "model-a,model-b". Free models often answer empty or 429; then try the next one.
+    models = [m.strip() for m in config.LLM_MODEL.split(",") if m.strip()] or ["openrouter/free"]
     last = None
-    for attempt in range(4):
+    for attempt in range(4 + 2 * (len(models) - 1)):
+        model = models[min(attempt // 2, len(models) - 1)] if len(models) > 1 else models[0]
+        body = {"model": model, "messages": messages, "temperature": temperature, "max_tokens": max_tokens}
         try:
             r = requests.post(f"{config.LLM_BASE_URL}/chat/completions", headers=headers, json=body, timeout=120)
             if r.status_code in (429, 500, 502, 503, 504):
-                last = f"{r.status_code}: {r.text[:300]}"
-                time.sleep(4 * (attempt + 1))
+                last = f"{model} {r.status_code}: {r.text[:300]}"
+                time.sleep(4 * (attempt % 2 + 1))
                 continue
             if r.status_code >= 400:
                 raise LLMError(f"LLM {r.status_code}: {r.text[:500]}")
             data = r.json()
             text = (data.get("choices") or [{}])[0].get("message", {}).get("content") or ""
             if not text.strip():
-                last = "empty response"
+                last = f"{model}: empty response"
                 time.sleep(2)
                 continue
             return text
         except requests.RequestException as e:
             last = str(e)
-            time.sleep(3 * (attempt + 1))
+            time.sleep(3 * (attempt % 2 + 1))
     raise LLMError(f"LLM failed after retries: {last}")
 
 
