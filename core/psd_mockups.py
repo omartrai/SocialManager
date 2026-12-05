@@ -77,12 +77,11 @@ def render_psd_mockup(psd_path, artwork, output_path):
         with Image.open(artwork) if isinstance(artwork, (str, Path)) else _nullcontext(artwork) as im:
             art = im.convert("RGBA")
 
-        # Keep the artwork's full aspect ratio inside the PSD's poster placeholder.
+        # Match the PSD's exact Design layer dimensions. The original mockup export
+        # fills the frame rather than letterboxing artwork with a different ratio.
         target = (design_layer["width"], design_layer["height"])
         x, y = design_layer["x"], design_layer["y"]
-        art = ImageOps.contain(art, target, Image.Resampling.LANCZOS)
-        canvas = Image.new("RGBA", target, (255, 255, 255, 255))
-        canvas.alpha_composite(art, ((target[0] - art.width) // 2, (target[1] - art.height) // 2))
+        canvas = art.resize(target, Image.Resampling.LANCZOS)
 
         # Use the Design layer's original Photoshop canvas offset rather than
         # guessing its position from the layer dimensions. This is the placement
