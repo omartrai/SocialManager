@@ -243,34 +243,57 @@ def upload_products():
 def mockup_file(fname):
     return send_from_directory(config.MOCKUPS_DIR, fname)
 
+@app.get("/mockup-previews/<path:fname>")
+@login_required
+def mockup_preview(fname):
+    return send_from_directory(config.MOCKUPS_DIR, fname)
+
+
 @app.post("/api/mockups")
 @login_required
 def upload_mockups():
     import uuid
     from PIL import Image
+    from core import psd_mockups
     files = request.files.getlist("files")
     if not files:
         return jsonify(error="Choose at least one mockup image"), 400
     added, rejected = [], []
     for f in files:
+        original = f.filename or "Mockup"
+        stem = original.rsplit(".", 1)[0].replace("_", " ").replace("-", " ")
+        token = uuid.uuid4().hex[:12]
+        suffix = original.rsplit(".", 1)[-1].lower() if "." in original else ""
         try:
+            if suffix == "psd":
+                fn, preview = token + ".psd", token + "_preview.jpg"
+                target = config.MOCKUPS_DIR / fn
+                f.save(target)
+                layers = psd_mockups.inspect_psd(target)
+                names = {layer["name"].casefold() for layer in layers}
+                if not {"background", "design"}.issubset(names):
+                    target.unlink(missing_ok=True)
+                    rejected.append(original + " (needs Background and Design layers)")
+                    continue
+                psd_mockups.create_psd_preview(target, config.MOCKUPS_DIR / preview)
+                added.append(db.add_mockup(stem, fn, preview=preview, kind="psd"))
+                continue
             im = Image.open(f.stream)
             im.load()
             image_format = (im.format or "").upper()
             if image_format not in ("PNG", "JPEG", "WEBP"):
-                rejected.append(f.filename or "Unknown file")
+                rejected.append(original)
                 continue
             ext = "png" if image_format == "PNG" else "jpg"
-            fn = uuid.uuid4().hex[:12] + "." + ext
+            fn = token + "." + ext
             if ext == "png":
                 im.save(config.MOCKUPS_DIR / fn, format="PNG", optimize=True)
             else:
                 im.convert("RGB").save(config.MOCKUPS_DIR / fn, format="JPEG", quality=92)
-        except Exception:  # noqa: BLE001
-            rejected.append(f.filename or "Invalid image")
+        except Exception as exc:  # noqa: BLE001
+            rejected.append(original + " (" + str(exc)[:100] + ")")
             continue
-        name = (f.filename or "Mockup").rsplit(".", 1)[0].replace("_", " ").replace("-", " ")
-        added.append(db.add_mockup(name, fn))
+        added.append(db.add_mockup(stem, fn, kind="image"))
     return jsonify(ids=added, rejected=rejected)
 
 @app.delete("/api/mockups/<int:mid>")
@@ -280,6 +303,8 @@ def remove_mockup(mid):
     if m:
         db.delete_mockup(mid)
         (config.MOCKUPS_DIR / m["file"]).unlink(missing_ok=True)
+        if m.get("preview"):
+            (config.MOCKUPS_DIR / m["preview"]).unlink(missing_ok=True)
     return jsonify(ok=True)
 
 @app.patch("/api/products/<int:pid>")
