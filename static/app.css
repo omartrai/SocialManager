@@ -130,6 +130,8 @@ details summary { cursor: pointer } code { font-size: 12px }
 ::-webkit-scrollbar { width: 8px; height: 8px } ::-webkit-scrollbar-thumb { background: var(--sep); border-radius: 8px }
 
 .pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px}.pgrid.big{grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+#pdPick{max-height:310px;overflow-y:auto;overscroll-behavior:contain;padding:3px 6px 3px 3px;align-content:start;scrollbar-gutter:stable}
+#pdPick::-webkit-scrollbar{width:9px}#pdPick::-webkit-scrollbar-thumb{background:var(--sep);border-radius:8px}#pdPick::-webkit-scrollbar-track{background:var(--inner);border-radius:8px}
 .pcard{border:2px solid transparent;border-radius:10px;overflow:hidden;cursor:pointer;background:var(--input);position:relative}
 .pcard img{width:100%;aspect-ratio:3/4;object-fit:cover;display:block}.pcard.on{border-color:var(--primary)}
 .pcard .auto{aspect-ratio:3/4;display:grid;place-items:center;font-weight:700;color:var(--muted);font-size:12px;text-align:center;padding:6px}
