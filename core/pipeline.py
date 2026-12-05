@@ -545,7 +545,7 @@ def _variant_prompt(prod, scene, frame, city, palette, variant, brand, lang="fr"
 def _make_product_media(prof, content, opts, out_dir):
     import random as _r
 
-    from PIL import Image
+    from PIL import Image, ImageOps
 
     from . import posters
 
