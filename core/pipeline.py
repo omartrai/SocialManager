@@ -92,12 +92,14 @@ def _make_story(ref, prof, content, opts, out_dir):
     texts = [t for t in (content.get("story_texts") or []) if isinstance(t, str)] + [""] * 4
     warnings, scenes, prev = [], [], None
     custom_mockups = db.list_mockups()
+    selected_mockup_id = int(opts.get("mockup_id") or 0)
+    selected_mockup = next((m for m in custom_mockups if m["id"] == selected_mockup_id), None)
     import random as _r
     from PIL import Image, ImageOps
     for i, (shot, move) in enumerate(sc["shots"]):
         img = None
         if custom_mockups:
-            mock = min(custom_mockups, key=lambda m: (m["uses"], _r.random()))
+            mock = selected_mockup or min(custom_mockups, key=lambda m: (m["uses"], _r.random()))
             if mock.get("kind") == "psd" or str(mock["file"]).lower().endswith(".psd"):
                 rendered = out_dir / f"story_mockup_{i}.png"
                 psd_mockups.render_psd_mockup(config.MOCKUPS_DIR / mock["file"], ref, rendered)
@@ -580,10 +582,12 @@ def _make_product_media(prof, content, opts, out_dir):
 
     shots = []
     custom_mockups = db.list_mockups()
+    selected_mockup_id = int(opts.get("mockup_id") or 0)
+    selected_mockup = next((m for m in custom_mockups if m["id"] == selected_mockup_id), None)
     for i, sc in enumerate(scenes[: (1 if output == "single" else 2)]):
         room = None
         if custom_mockups:
-            mock = min(custom_mockups, key=lambda m: (m["uses"], _r.random()))
+            mock = selected_mockup or min(custom_mockups, key=lambda m: (m["uses"], _r.random()))
             if mock.get("kind") == "psd" or str(mock["file"]).lower().endswith(".psd"):
                 from . import psd_mockups
                 rendered = out_dir / f"product_mockup_{i}.png"
