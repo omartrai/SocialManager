@@ -87,7 +87,7 @@ def render_psd_mockup(psd_path, artwork, output_path):
         # Use the Design layer's original Photoshop canvas offset rather than
         # guessing its position from the layer dimensions. This is the placement
         # used by the successful manual PNG export.
-        if x < 0 or y + target[1] > background.height:
+        if x < 0 or y < 0 or x + target[0] > background.width or y + target[1] > background.height:
             raise PSDMockupError("The Design layer does not fit the PSD canvas.")
 
         background.alpha_composite(canvas, (x, y))
