@@ -29,7 +29,7 @@ def inspect_psd(path):
     raw = _run(["magick", "identify", "-format", "%s|%l|%wx%h|%X|%Y\\n", path])
     layers = []
     for line in raw.splitlines():
-        parts = line.split("|", 2)
+        parts = line.split("|", 4)
         if len(parts) != 5:
             continue
         try:
@@ -79,6 +79,7 @@ def render_psd_mockup(psd_path, artwork, output_path):
 
         # Keep the artwork's full aspect ratio inside the PSD's poster placeholder.
         target = (design_layer["width"], design_layer["height"])
+        x, y = design_layer["x"], design_layer["y"]
         art = ImageOps.contain(art, target, Image.Resampling.LANCZOS)
         canvas = Image.new("RGBA", target, (255, 255, 255, 255))
         canvas.alpha_composite(art, ((target[0] - art.width) // 2, (target[1] - art.height) // 2))
