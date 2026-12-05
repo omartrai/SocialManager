@@ -117,3 +117,13 @@ class _nullcontext:
         return self.value
     def __exit__(self, *_):
         return False
+
+def create_psd_preview(psd_path, output_path, max_size=(700, 700)):
+    """Save the PSD's current flattened composite as a library thumbnail."""
+    with tempfile.TemporaryDirectory(prefix="socialmanager-psd-preview-") as tmp:
+        merged = Path(tmp) / "merged.png"
+        _run(["magick", f"{psd_path}[0]", "-thumbnail", f"{max_size[0]}x{max_size[1]}", str(merged)])
+        Path(output_path).parent.mkdir(parents=True, exist_ok=True)
+        with Image.open(merged) as im:
+            im.convert("RGB").save(output_path, "JPEG", quality=86, optimize=True)
+    return Path(output_path)
