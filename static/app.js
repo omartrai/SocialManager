@@ -123,7 +123,7 @@ $("#cGo").onclick = async () => {
   if (mode !== "review" && !accounts.length) return toast("Pick at least one account to auto-publish", true);
   const body = {
     profile_id: +$("#cProfile").value, format: fmt, topic: $("#cTopic").value, count: +$("#cCount").value || 1, accounts,
-    options: fmt === "product" ? { product_id: pickedProduct || "", mode: $("#pdMode").value, output: $("#pdOutput").value, voiceover: false, scenario: $("#stScenario").value, motion: $("#stMotion").value } : fmt === "poster"
+    options: fmt === "product" ? { product_id: pickedProduct || "", mockup_id: $("#pdMockup").value || "", mode: $("#pdMode").value, output: $("#pdOutput").value, voiceover: false, scenario: $("#stScenario").value, motion: $("#stMotion").value } : fmt === "poster"
       ? { subject: $("#pzSubject").value, place: ["route", "peak"].includes($("#pzSubject").value) ? "" : $("#pzPlace").value.trim(), peak: $("#pzSubject").value === "peak" ? $("#pzPeak").value.trim() : "", route_id: $("#pzSubject").value === "route" ? $("#pzRoute").value : "",
           theme: $("#pzTheme").value, layout: $("#pzLayout").value, scene: $("#pzScene").value, output: $("#pzOutput").value, voiceover: false, scenario: $("#stScenario").value, motion: $("#stMotion").value }
       : { slides: +$("#cSlides").value, scenes: +$("#cScenes").value, carousel_style: $("#cStyle").value, voiceover: $("#cVoice").value === "1" },
@@ -413,6 +413,13 @@ $("#pUpload").onclick = async () => {
 };
 function renderMockups() {
   const list = S.mockups || [];
+  const mockupSelect = $("#pdMockup");
+  if (mockupSelect) {
+    const selected = mockupSelect.value;
+    mockupSelect.innerHTML = '<option value="">Auto-rotate least-used mockups</option>' +
+      list.map(m => `<option value="${m.id}">${esc(m.name)} · ${m.kind === "psd" ? "PSD" : "Image"}</option>`).join("");
+    if (list.some(m => String(m.id) === selected)) mockupSelect.value = selected;
+  }
   $("#mockupList").innerHTML = list.map(m => '<div class="pcard"><img src="' + (m.preview ? '/mockup-previews/' + esc(m.preview) : '/mockups/' + esc(m.file)) + '" loading="lazy" alt="' + esc(m.name) + '">' +
     '<button class="btn sm danger x" data-del-mockup="' + m.id + '" title="Remove mockup">✕</button>' +
     '<div class="pm"><b>' + esc(m.name) + '</b><span class="muted">' + (m.kind === "psd" ? "PSD template" : "Image mockup") + ' · Used ' + m.uses + '×</span></div></div>').join("") ||
