@@ -83,7 +83,7 @@ def test_prompt(profile, fmt, topic="", prompts=None, opts=None):
 
 def _make_story(ref, prof, content, opts, out_dir):
     """4-shot story reel around one poster image (product file or rendered map poster)."""
-    from . import posters, stories
+    from . import posters, stories, psd_mockups
 
     b = prof["brand"]
     key = opts.get("_scenario") or fresh("scenario", [k for k in stories.SCENARIOS if k != "summit"])
@@ -98,8 +98,14 @@ def _make_story(ref, prof, content, opts, out_dir):
         img = None
         if custom_mockups:
             mock = min(custom_mockups, key=lambda m: (m["uses"], _r.random()))
-            with Image.open(config.MOCKUPS_DIR / mock["file"]) as bg:
-                img = posters.mockup(ref, "gallery", size=(1080, 1920), poster_h_frac=0.5, background=bg.copy())
+            if mock.get("kind") == "psd" or str(mock["file"]).lower().endswith(".psd"):
+                rendered = out_dir / f"story_mockup_{i}.png"
+                psd_mockups.render_psd_mockup(config.MOCKUPS_DIR / mock["file"], ref, rendered)
+                with Image.open(rendered) as result:
+                    img = ImageOps.fit(result.convert("RGB"), (1080, 1920), Image.Resampling.LANCZOS)
+            else:
+                with Image.open(config.MOCKUPS_DIR / mock["file"]) as bg:
+                    img = posters.mockup(ref, "gallery", size=(1080, 1920), poster_h_frac=0.5, background=bg.copy())
             db.use_mockup(mock["id"])
         else:
             try:
@@ -539,7 +545,7 @@ def _variant_prompt(prod, scene, frame, city, palette, variant, brand, lang="fr"
 def _make_product_media(prof, content, opts, out_dir):
     import random as _r
 
-    from PIL import Image
+    from PIL import Image, ImageOps
 
     from . import posters
 
@@ -578,6 +584,15 @@ def _make_product_media(prof, content, opts, out_dir):
         room = None
         if custom_mockups:
             mock = min(custom_mockups, key=lambda m: (m["uses"], _r.random()))
+            if mock.get("kind") == "psd" or str(mock["file"]).lower().endswith(".psd"):
+                from . import psd_mockups
+                rendered = out_dir / f"product_mockup_{i}.png"
+                psd_mockups.render_psd_mockup(config.MOCKUPS_DIR / mock["file"], img, rendered)
+                with Image.open(rendered) as result:
+                    shot = ImageOps.fit(result.convert("RGB"), size, Image.Resampling.LANCZOS)
+                shots.append(shot)
+                db.use_mockup(mock["id"])
+                continue
             with Image.open(config.MOCKUPS_DIR / mock["file"]) as bg:
                 room = bg.copy()
             db.use_mockup(mock["id"])

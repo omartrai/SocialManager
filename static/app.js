@@ -413,9 +413,9 @@ $("#pUpload").onclick = async () => {
 };
 function renderMockups() {
   const list = S.mockups || [];
-  $("#mockupList").innerHTML = list.map(m => '<div class="pcard"><img src="/mockups/' + esc(m.file) + '" loading="lazy" alt="' + esc(m.name) + '">' +
+  $("#mockupList").innerHTML = list.map(m => '<div class="pcard"><img src="' + (m.preview ? '/mockup-previews/' + esc(m.preview) : '/mockups/' + esc(m.file)) + '" loading="lazy" alt="' + esc(m.name) + '">' +
     '<button class="btn sm danger x" data-del-mockup="' + m.id + '" title="Remove mockup">✕</button>' +
-    '<div class="pm"><b>' + esc(m.name) + '</b><span class="muted">Used ' + m.uses + '×</span></div></div>').join("") ||
+    '<div class="pm"><b>' + esc(m.name) + '</b><span class="muted">' + (m.kind === "psd" ? "PSD template" : "Image mockup") + ' · Used ' + m.uses + '×</span></div></div>').join("") ||
     '<p class="muted">No custom mockups yet. Built-in scenes will be used until you add your own.</p>';
   $("#mockupList [data-del-mockup]").forEach(b => b.onclick = async () => {
     if (!confirm("Remove this mockup?")) return;
@@ -423,7 +423,7 @@ function renderMockups() {
   });
 }
 $("#mUpload").onclick = async () => {
-  const files = $("#mFiles").files; if (!files.length) return toast("Choose mockup images", true);
+  const files = $("#mFiles").files; if (!files.length) return toast("Choose mockup files", true);
   const fd = new FormData(); [...files].forEach(f => fd.append("files", f));
   $("#mUpload").disabled = true;
   try {
