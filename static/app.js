@@ -424,7 +424,7 @@ function renderMockups() {
     '<button class="btn sm danger x" data-del-mockup="' + m.id + '" title="Remove mockup">✕</button>' +
     '<div class="pm"><b>' + esc(m.name) + '</b><span class="muted">' + (m.kind === "psd" ? "PSD template" : "Image mockup") + ' · Used ' + m.uses + '×</span></div></div>').join("") ||
     '<p class="muted">No custom mockups yet. Built-in scenes will be used until you add your own.</p>';
-  $("#mockupList [data-del-mockup]").forEach(b => b.onclick = async () => {
+  $$("#mockupList [data-del-mockup]").forEach(b => b.onclick = async () => {
     if (!confirm("Remove this mockup?")) return;
     await api("/api/mockups/" + b.dataset.delMockup, { method: "DELETE" }); loadState();
   });
