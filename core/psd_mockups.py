@@ -26,18 +26,19 @@ def _run(args):
 
 def inspect_psd(path):
     path = str(path)
-    raw = _run(["magick", "identify", "-format", "%s|%l|%wx%h\\n", path])
+    raw = _run(["magick", "identify", "-format", "%s|%l|%wx%h|%X|%Y\\n", path])
     layers = []
     for line in raw.splitlines():
         parts = line.split("|", 2)
-        if len(parts) != 3:
+        if len(parts) != 5:
             continue
         try:
             index = int(parts[0])
             w, h = (int(v) for v in parts[2].split("x", 1))
+            x, y = int(parts[3]), int(parts[4])
         except (ValueError, TypeError):
             continue
-        layers.append({"index": index, "name": parts[1].strip(), "width": w, "height": h})
+        layers.append({"index": index, "name": parts[1].strip(), "width": w, "height": h, "x": x, "y": y})
     if not layers:
         raise PSDMockupError("No readable layers were found in this PSD.")
     return layers
@@ -82,11 +83,9 @@ def render_psd_mockup(psd_path, artwork, output_path):
         canvas = Image.new("RGBA", target, (255, 255, 255, 255))
         canvas.alpha_composite(art, ((target[0] - art.width) // 2, (target[1] - art.height) // 2))
 
-        # The PSD convention places the poster centrally in the upper wall area.
-        # Its exact dimensions come from the Design layer; position is derived from
-        # the template canvas and the standard top-wall framing zone.
-        x = (background.width - target[0]) // 2
-        y = max(0, int(background.height * 0.13))
+        # Use the Design layer's original Photoshop canvas offset rather than
+        # guessing its position from the layer dimensions. This is the placement
+        # used by the successful manual PNG export.
         if x < 0 or y + target[1] > background.height:
             raise PSDMockupError("The Design layer does not fit the PSD canvas.")
 
