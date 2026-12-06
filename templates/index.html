@@ -209,7 +209,8 @@
 
   <!-- SETUP -->
   <section id="tab-setup" class="hide">
-    <div class="grid g2">
+    <div class="setup-intro"><div><span class="eyebrow">WORKSPACE CONFIGURATION</span><h2>Setup</h2><p class="muted">Connect your channels, manage creative assets and configure the resources used by your content workflows.</p></div><nav class="setup-nav" aria-label="Setup sections"><a href="#setup-connections">Connections</a><a href="#setup-products">Products</a><a href="#setup-mockups">Mockups</a><a href="#setup-routes">Routes</a></nav></div>
+    <div class="grid g2 setup-connections" id="setup-connections">
       <div class="card">
         <h2>Postiz channels</h2>
         <p class="muted">Add your Instagram (and TikTok, Facebook…) accounts in Postiz, then sync them here.</p>
@@ -222,8 +223,8 @@
       </div>
       <div class="card"><h2>Status</h2><div id="cfg"></div></div>
     </div>
-    <div class="card" style="margin-top:16px">
-      <h2>Products: your poster designs</h2>
+    <div class="card setup-section" id="setup-products">
+      <div class="setup-section-head"><div><span class="eyebrow">01 / CREATIVE ASSETS</span><h2>Product library</h2><p class="muted">Your original poster artwork, ready to use in generated content.</p></div><span class="setup-count" id="productCount">Designs</span></div>
       <p class="muted">The real designs you sell. Upload your original PNG files (transparent backgrounds are supported). AI generates only the empty room; Social Manager then composites your exact poster artwork into the scene. The artwork itself is never sent for AI redesign. Upload sharp exports (1500px+ tall is best) and add a short description.</p>
       <div id="productList" class="pgrid big"></div>
       <div class="grid g3" style="margin-top:14px">
@@ -233,15 +234,15 @@
       </div>
       <button class="btn primary" id="pUpload">Add to library</button>
     </div>
-    <div class="card" style="margin-top:16px">
-      <h2>Mockup library: your room backgrounds</h2>
+    <div class="card setup-section" id="setup-mockups">
+      <div class="setup-section-head"><div><span class="eyebrow">02 / SCENE ASSETS</span><h2>Mockup library</h2><p class="muted">Room photos and straight-on PSD templates for product staging.</p></div><span class="setup-count">PNG · JPG · WEBP · PSD</span></div>
       <p class="muted">Upload room photos (PNG/JPG/WEBP) or layered Photoshop mockups (PSD). PSD templates must contain layers named "Background" and "Design"; an optional "Highlights" layer preserves lighting. Product and story posts replace the Design layer with your exact poster artwork and export a PNG automatically.</p>
       <div id="mockupList" class="pgrid big"></div>
       <div class="field" style="margin-top:14px"><label>Upload mockup photos or PSD templates</label><input type="file" id="mFiles" accept=".psd,image/png,image/jpeg,image/webp" multiple></div>
       <button class="btn primary" id="mUpload">Add mockups to library</button>
     </div>
-    <div class="card" style="margin-top:16px">
-      <h2>Routes library: marathons &amp; trails</h2>
+    <div class="card setup-section" id="setup-routes">
+      <div class="setup-section-head"><div><span class="eyebrow">03 / MAP DATA</span><h2>Routes library</h2><p class="muted">Real GPX tracks and trails for marathon and outdoor posters.</p></div><span class="setup-count">GPX · OpenStreetMap</span></div>
       <p class="muted">Map posters of races and trails need a real route. Upload a GPX (from Strava, Garmin or the race website) or import a hiking trail from OpenStreetMap. Missing elevation is added automatically.</p>
       <div id="routeList"></div>
       <div class="grid g2" style="margin-top:16px">
