@@ -5,7 +5,7 @@ from zoneinfo import ZoneInfo
 
 from apscheduler.schedulers.background import BackgroundScheduler
 
-from . import config, db, pipeline
+from . import config, db, growth, pipeline
 
 log = logging.getLogger("studio")
 _sched = None
@@ -107,7 +107,7 @@ def run_slot(idx, slot, ap, force=False):
     accounts = accounts_by_ids(slot.get("accounts")) or prof["accounts"]
     return pipeline.create(
         prof["id"], slot.get("format", "carousel"), topic="", accounts=accounts,
-        options={"topic_hint": slot.get("topic_hint", ""), "carousel_style": slot.get("carousel_style", "mixed"),
+        options={"topic_hint": slot.get("topic_hint") or growth.suggest_topic(prof, slot.get("format")), "growth_objective": "reach", "carousel_style": slot.get("carousel_style", "mixed"),
                  "voiceover": slot.get("voiceover", True), "slot": idx,
                  "output": slot.get("output", "carousel"), "scenario": slot.get("scenario"),
                  "motion": slot.get("motion")},
