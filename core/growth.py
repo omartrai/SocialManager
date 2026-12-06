@@ -84,8 +84,8 @@ def dashboard(profile_id):
 @bp.get("/growth")
 def page():
     from flask import session, redirect, url_for
-    from .. import config
-    if config.APP_PASSWORD and not session.get("ok"): return redirect(url_for("login"))
+    from .config import APP_PASSWORD
+    if APP_PASSWORD and not session.get("ok"): return redirect(url_for("login"))
     return render_template("growth.html")
 
 @bp.get("/api/growth")
@@ -127,3 +127,10 @@ def delete_metrics(mid):
     if APP_PASSWORD and not session.get("ok"): return jsonify(error="unauthorized"),401
     with _db() as c: c.execute("DELETE FROM growth_metrics WHERE id=?",(mid,))
     return jsonify(ok=True)
+
+
+def suggest_topic(profile):
+    """Return a weekly discovery-first brief for the autopilot generator."""
+    today = date.today().weekday()
+    pillar, fmt, topic, keywords, cta = WEEK_IDEAS[today]
+    return f"{topic}. Strategic pillar: {pillar}. Naturally include relevant search phrases where they fit: {keywords}. Prioritise a strong first-second hook and a reason to share with a non-follower. CTA intent: {cta}. Do not keyword-stuff."
