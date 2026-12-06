@@ -7,7 +7,7 @@ from functools import wraps
 from flask import Flask, abort, jsonify, redirect, render_template, request, send_from_directory, session, url_for
 from werkzeug.utils import secure_filename
 
-from core import config, db, llm, maprender, notify, osm, pipeline, postiz, posters, scheduler
+from core import config, db, growth, llm, maprender, notify, osm, pipeline, postiz, posters, scheduler
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
@@ -16,6 +16,8 @@ app.secret_key = config.SECRET_KEY
 app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax", MAX_CONTENT_LENGTH=200 * 1024 * 1024)
 
 db.init()
+growth.init()
+app.register_blueprint(growth.bp)
 if os.getenv("DISABLE_SCHEDULER") != "1":
     scheduler.start()
 
