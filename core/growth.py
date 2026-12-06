@@ -69,7 +69,7 @@ def weekly_plan(profile_id):
         plan.append({"day": (monday + timedelta(days=i)).isoformat(), "weekday": (monday + timedelta(days=i)).strftime("%A"),
                      "pillar":pillar,"format":fmt,"topic":topic,"keywords":keywords,"cta":cta,
                      "objective":"non_follower_reach" if pillar=="discovery" else "search_discovery" if pillar=="search" else "community"})
-    return {"week_start":monday.isoformat(),"profile_id":profile_id,"mix":{"discovery":40,"search":30,"emotion":20,"product":10},"items":plan}
+    return {"week_start":monday.isoformat(),"profile_id":profile_id,"mix":{"discovery":43,"search":29,"emotion":14,"product":14},"items":plan}
 
 def dashboard(profile_id):
     with _db() as c:
