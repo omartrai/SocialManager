@@ -130,8 +130,15 @@ def delete_metrics(mid):
     return jsonify(ok=True)
 
 
-def suggest_topic(profile):
-    """Return a weekly discovery-first brief for the autopilot generator."""
+def suggest_topic(profile, fmt=None):
+    """Return a reach-first brief compatible with the scheduled content format."""
     today = date.today().weekday()
-    pillar, fmt, topic, keywords, cta = WEEK_IDEAS[today]
+    if fmt == "poster":
+        pillar, topic, keywords, cta = ("search", "Pourquoi une carte de ville marocaine est un souvenir qui a du sens",
+                                       "poster carte de ville, carte personnalisée Maroc, ville natale", "Tell us which city feels like home")
+    elif fmt == "product":
+        pillar, topic, keywords, cta = ("product", "Mettre en scène un vrai poster de la collection dans un intérieur marocain",
+                                        "poster mural Maroc, décoration murale, cadeau personnalisé", "Discover the real design")
+    else:
+        pillar, _, topic, keywords, cta = WEEK_IDEAS[today]
     return f"{topic}. Strategic pillar: {pillar}. Naturally include relevant search phrases where they fit: {keywords}. Prioritise a strong first-second hook and a reason to share with a non-follower. CTA intent: {cta}. Do not keyword-stuff."
