@@ -305,3 +305,49 @@ button:disabled { cursor:not-allowed; transform:none; opacity:.55 }
 .heading-copy { margin:0 0 18px; font-size:12px }
 .recent-card h2 { margin-bottom:4px }
 .recent-card .heading-copy { margin-bottom:16px }
+
+/* Setup page information architecture */
+#tab-setup { display:block }
+#tab-setup.hide { display:none }
+.setup-intro { display:flex; align-items:flex-end; justify-content:space-between; gap:22px; margin:0 0 22px; padding:4px 2px 18px; border-bottom:1px solid var(--border) }
+.setup-intro h2 { font-size:24px; margin:0 0 5px }
+.setup-intro p { margin:0; max-width:620px }
+.setup-nav { display:flex; flex-wrap:wrap; gap:6px; padding:5px; background:var(--bg); border:1px solid var(--border); border-radius:12px }
+.setup-nav a { display:inline-flex; align-items:center; padding:8px 12px; border-radius:8px; color:var(--muted); text-decoration:none; font-size:12px; font-weight:700; white-space:nowrap }
+.setup-nav a:hover,.setup-nav a:focus-visible { background:var(--chip-on); color:var(--primary-2) }
+.setup-section { margin-top:18px !important; scroll-margin-top:105px }
+.setup-section-head { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; margin-bottom:18px }
+.setup-section-head h2 { margin:0 0 4px }
+.setup-section-head p { margin:0; font-size:12px }
+.setup-count { display:inline-flex; padding:7px 10px; border:1px solid var(--border); border-radius:9px; color:var(--muted); font-size:10px; font-weight:800; white-space:nowrap; letter-spacing:.04em }
+#setup-connections > .card { min-width:0 }
+#setup-connections #cfg { display:grid; gap:8px }
+#setup-connections #cfg .note { margin:0; overflow-wrap:anywhere }
+#setup-connections #cfg p { margin:8px 0 0 }
+#setup-products > p,#setup-mockups > p,#setup-routes > p { max-width:850px; font-size:12px; line-height:1.65 }
+#productList,#mockupList { margin-top:18px; padding:4px 2px 8px; grid-template-columns:repeat(auto-fill,minmax(165px,1fr)); max-height:560px; overflow:auto; align-content:start }
+#productList .pcard,#mockupList .pcard { min-width:0 }
+#productList .pcard img,#mockupList .pcard img { aspect-ratio:4/3; object-fit:contain; background:var(--settings); padding:5px }
+#productList .pcard .pm,#mockupList .pcard .pm { display:flex; flex-direction:column; gap:7px }
+#productList .pcard .pm input,#productList .pcard .pm textarea { min-width:0 }
+#setup-products > .grid,#setup-routes > .grid { padding:16px; background:var(--bg); border:1px solid var(--border); border-radius:12px }
+#pUpload,#mUpload { min-width:160px }
+#setup-mockups .field { margin-top:18px !important; padding:16px; background:var(--bg); border:1px dashed var(--sep); border-radius:12px }
+#setup-mockups .field input { background:transparent; border:0; padding:8px 0 }
+#setup-routes > .grid > div { min-width:0 }
+#setup-routes #rResults,#setup-routes #routeList { overflow-wrap:anywhere }
+#setup-routes #rSearch { min-width:0 }
+@media(max-width:760px) {
+ .setup-intro { align-items:stretch; flex-direction:column }
+ .setup-nav { overflow-x:auto; flex-wrap:nowrap }
+ .setup-nav a { flex:0 0 auto }
+ .setup-section-head { flex-direction:column }
+ #productList,#mockupList { grid-template-columns:repeat(auto-fill,minmax(135px,1fr)); max-height:440px }
+ #setup-products > .grid,#setup-routes > .grid { padding:12px }
+}
+@media(max-width:560px) {
+ .setup-nav { width:100% }
+ .setup-nav a { padding:8px 10px }
+ .setup-count { white-space:normal }
+ #setup-routes .row { align-items:stretch }
+}
