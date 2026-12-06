@@ -595,10 +595,14 @@ def _frame(poster, style, ph):
     return fr
 
 
-def ai_room_prompt(rng=random):
-    return ("Photorealistic interior photograph, straight-on front view of an EMPTY wall with nothing hanging on it, "
-            f"{rng.choice(AI_ROOMS)}. The floor is visible in the bottom fifth of the image. "
-            "No frames, no posters, no art, no text, no furniture in the centre. Shot on 35mm, high detail.")
+def ai_room_prompt(rng=random, scene=None):
+    """Generate an empty interior background that matches the selected product scene."""
+    setting = (scene or "").strip() or rng.choice(AI_ROOMS)
+    return ("Photorealistic interior photograph, straight-on front view of an EMPTY wall with nothing hanging on it. "
+            f"Interior setting: {setting}. The floor is visible in the bottom fifth of the image. "
+            "No frames, no posters, no art, no text, no typography, no logos, no furniture blocking the centre wall. "
+            "Leave a clean, unobstructed wall area for a framed poster to be composited later. "
+            "Shot on 35mm, high detail, realistic Moroccan home-decor editorial photography.")
 
 
 def mockup(poster, scene="sunlit", size=(1080, 1350), seed=None, poster_h_frac=0.6, background=None):
