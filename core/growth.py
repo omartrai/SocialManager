@@ -91,8 +91,9 @@ def page():
 @bp.get("/api/growth")
 def get_growth():
     from flask import session
-    from .. import config, db as appdb
-    if config.APP_PASSWORD and not session.get("ok"): return jsonify(error="unauthorized"),401
+    from .config import APP_PASSWORD
+    from . import db as appdb
+    if APP_PASSWORD and not session.get("ok"): return jsonify(error="unauthorized"),401
     pid=request.args.get("profile",type=int)
     profiles=appdb.list_profiles()
     if not pid: pid=profiles[0]["id"] if profiles else 0
