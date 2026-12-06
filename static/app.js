@@ -2,6 +2,8 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const PLATFORM_ORDER = ["instagram", "facebook", "tiktok", "youtube", "threads", "pinterest", "linkedin", "twitter", "x", "bluesky"];
+const PLATFORM_NAME = { instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok", youtube: "YouTube", threads: "Threads", pinterest: "Pinterest", linkedin: "LinkedIn", twitter: "X", x: "X", bluesky: "Bluesky" };
 const ICON = { instagram: "IG", tiktok: "TT", facebook: "FB", youtube: "YT", threads: "TH", linkedin: "IN", twitter: "X", pinterest: "PIN", bluesky: "BS" };
 const PROMPT_KEYS = [
   ["system", "System (brand brief)", "Sent with every request. Describes who the AI writes for."],
@@ -33,8 +35,13 @@ const profById = id => S.profiles.find(p => p.id === +id);
 const accIcons = list => (list || []).map(a => ICON[a.platform] || a.platform).join(" · ");
 
 function accountChips(el, selected, opts = {}) {
-  const list = [...S.accounts].sort((a, b) => (a.platform === "instagram" ? -1 : 0) - (b.platform === "instagram" ? -1 : 0));
-  el.innerHTML = list.length ? list.map(a => `<span class="chip ${selected.includes(a.id) ? "on" : ""}" data-id="${esc(a.id)}"><b>${ICON[a.platform] || esc(a.platform)}</b> ${esc(a.name)}</span>`).join("")
+  // Grouped by platform (Instagram first), then by name inside each platform.
+  const rank = pl => { const i = PLATFORM_ORDER.indexOf(pl); return i < 0 ? PLATFORM_ORDER.length : i; };
+  const list = [...S.accounts].sort((a, b) => rank(a.platform) - rank(b.platform) || String(a.platform).localeCompare(String(b.platform)) || String(a.name).localeCompare(String(b.name)));
+  const groups = [];
+  for (const a of list) { const g = groups[groups.length - 1]; if (g && g.platform === a.platform) g.items.push(a); else groups.push({ platform: a.platform, items: [a] }); }
+  const chip = a => `<span class="chip ${selected.includes(a.id) ? "on" : ""}" data-id="${esc(a.id)}"><b>${ICON[a.platform] || esc(a.platform)}</b> ${esc(a.name)}</span>`;
+  el.innerHTML = list.length ? groups.map(g => `<div class="chip-group"><span class="chip-group__label">${esc(PLATFORM_NAME[g.platform] || g.platform)}</span><div class="chip-group__items">${g.items.map(chip).join("")}</div></div>`).join("")
     : `<span class="muted">No channels yet. Go to <a href="#" onclick="tab('setup');return false">Setup</a> and sync from Postiz.</span>`;
   $$(".chip", el).forEach(c => c.onclick = () => { if (opts.readonly) return; c.classList.toggle("on"); opts.onChange?.(); });
 }
