@@ -224,6 +224,29 @@ def _ground_caption(caption, fmt, content, brand):
         return caption
 
 
+
+def _standard_catalog_caption(fmt, content, brand):
+    """Stable category-led captions for city maps, star maps and race-route posters."""
+    french = (brand.get("language") or "fr").lower().startswith("fr")
+    if fmt == "poster":
+        kind = str(content.get("subject_type") or "").lower()
+        if kind == "route":
+            subject = content.get("route") or content.get("title") or ""
+            return (f"Chaque kilomètre raconte une histoire{f' : {subject}' if subject else ''}.\n\nUne affiche inspirée des parcours qui comptent, pour garder un défi, une course ou un souvenir près de soi.\n\nCréez votre affiche sur noriaprints.com." if french else f"Every kilometre tells a story{f': {subject}' if subject else ''}.\n\nA route-inspired print to keep a challenge, race or special memory close.\n\nCreate your poster at noriaprints.com.")
+        if kind == "peak":
+            subject = content.get("peak") or content.get("title") or ""
+            return (f"La beauté des reliefs, à afficher chez soi{f' : {subject}' if subject else ''}.\n\nUne affiche topographique pour les amoureux de montagne, de nature et de grands espaces.\n\nCréez votre affiche sur noriaprints.com." if french else f"Bring the beauty of the mountains to your wall{f': {subject}' if subject else ''}.\n\nA topographic print for lovers of nature, mountains and open spaces.\n\nCreate your poster at noriaprints.com.")
+        place = content.get("place") or content.get("title") or ""
+        return (f"Une ville, mille souvenirs{f' : {place}' if place else ''}.\n\nUne affiche carte pour célébrer un lieu qui compte et apporter une touche personnelle à votre décoration.\n\nCréez votre affiche sur noriaprints.com." if french else f"One city, a thousand memories{f': {place}' if place else ''}.\n\nA map print celebrating a place that means something to you, made for your walls.\n\nCreate your poster at noriaprints.com.")
+    if fmt == "product":
+        product = db.get_product(int(content.get("product_id") or 0)) or {}
+        identity = " ".join(str(product.get(k) or "") for k in ("name", "description")).lower()
+        night_sky = any(x in identity for x in ("night sky", "star map", "ciel étoilé", "carte du ciel", "carte étoilée", "constellation"))
+        if night_sky:
+            return ("Un instant précieux, écrit dans les étoiles.\n\nUne affiche du ciel étoilé pour célébrer une date, une rencontre ou un souvenir qui vous est cher.\n\nDécouvrez les affiches Noria Prints sur noriaprints.com." if french else "A special moment, written in the stars.\n\nA star-map print to celebrate a meaningful date, a meeting or a memory.\n\nDiscover Noria Prints at noriaprints.com.")
+        return ("Une affiche qui donne du caractère à votre intérieur.\n\nDécouvrez nos créations murales et trouvez le design qui raconte quelque chose pour vous.\n\nDécouvrez la collection sur noriaprints.com." if french else "A print that brings character to your space.\n\nExplore our wall art and find a design that means something to you.\n\nDiscover the collection at noriaprints.com.")
+    return None
+
 def _hashtags(b, tags):
     out, seen = [], set()
     for t in list(tags or []) + list(b.get("hashtags") or []):
@@ -338,7 +361,8 @@ def _generate(pid):
                     images.gradient(render.POST_W, render.POST_H, render.rgb(b["colors"]["bg"]), (0, 0, 0))
                 im = render.cover_slide(photo, s.get("title", ""), s.get("body", ""), b, total)
             elif i == total:
-                im = render.cta_slide(s.get("title", b.get("cta", "")), s.get("body", ""), b, i, total)
+                cta_title = "Créez votre affiche" if str(b.get("language", "fr")).lower().startswith("fr") else "Create your poster"
+                im = render.cta_slide(cta_title, b.get("cta", "Découvrez la collection sur noriaprints.com"), b, i, total)
             else:
                 photo = img(s.get("image_prompt"), render.POST_W, render.POST_H) if style == "photo" else None
                 im = render.text_slide(s.get("title", ""), s.get("body", ""), b, i, total, photo)
@@ -376,6 +400,9 @@ def _generate(pid):
     if fails["n"]:
         warnings.insert(0, f"{fails['n']} image(s) fell back to a brand gradient. {fails['last'][:220]}")
     grounded_caption = _ground_caption((content.get("caption") or "").strip(), fmt, content, b)
+    standard_caption = _standard_catalog_caption(fmt, content, b)
+    if standard_caption:
+        grounded_caption = standard_caption
     caption, check = quality.finalize_caption(
         grounded_caption, content.get("hashtags"), b,
         rewrite=lambda body, problems: _rewrite_caption(body, problems, b))
@@ -689,7 +716,8 @@ def _make_product_media(prof, content, opts, out_dir):
             media.append(f"{n + 1:02d}.jpg")
             alts.append(prod["name"])
             n += 1
-        render.cta_slide(content.get("cta_title") or "Crée le tien", b.get("cta", ""), b, n + 1, n + 1) \
+        cta_title = "Créez votre affiche" if str(b.get("language", "fr")).lower().startswith("fr") else "Create your poster"
+        render.cta_slide(cta_title, b.get("cta", "Découvrez la collection sur noriaprints.com"), b, n + 1, n + 1) \
             .save(out_dir / f"{n + 1:02d}.jpg", quality=93)
         media.append(f"{n + 1:02d}.jpg")
         alts.append(b.get("cta", ""))
@@ -879,7 +907,8 @@ def _make_poster_media(prof, content, opts, out_dir):
     if output == "carousel":
         posters.flat(poster).save(out_dir / "02.jpg", quality=93)
         posters.detail(poster).save(out_dir / "03.jpg", quality=93)
-        render.cta_slide(content.get("cta_title") or "Your place. Your poster.", b.get("cta", ""), b, 4, 4) \
+        cta_title = "Créez votre affiche" if str(b.get("language", "fr")).lower().startswith("fr") else "Create your poster"
+        render.cta_slide(cta_title, b.get("cta", "Découvrez la collection sur noriaprints.com"), b, 4, 4) \
             .save(out_dir / "04.jpg", quality=93)
         media += ["02.jpg", "03.jpg", "04.jpg"]
         alts += [f"{title} poster", f"{title} map detail", b.get("cta", "")]
