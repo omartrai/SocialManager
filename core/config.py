@@ -168,19 +168,19 @@ sandstone / terracotta for desert cities, race_white / race_grey / noir for mara
 Pick a layout from: {{layouts}} and a mockup scene from: {{scenes}}. Vary themes, layouts and scenes from post to post.
 The caption speaks to people who love this place or this race (memories, home, the finish line), then invites them to
 create their own poster: {{cta}}. Never invent race dates, finishing times or statistics.""",
-    "product": """Create an Instagram post that promotes ONE real {{name}} product from this library
+    "product": """Create an Instagram post featuring ONE real, existing {{name}} product from this library
 (id: name — description):
 {{products}}
 {{topic_line}}
-Pick the product that best fits the topic, and vary products from post to post.
-The post shows a NEW personalised version of that design (another city, other names, another date and colours),
-so invent realistic Moroccan details: first names for couple posters (e.g. Salma & Amine), a real race of the chosen
-city for race posters, plausible dates in the last two years.
-Describe 2 different photorealistic lifestyle scenes where this framed poster would naturally live in Morocco
-(e.g. a riad living room with zellige and tadelakt, a runner's apartment with the finisher medal on a shelf,
-a couple's bedroom above the bed, a bright Casablanca apartment, a gift being unwrapped).
-The caption speaks to the moment the poster celebrates (love story, finish line, hometown, a special night),
-then invites people to create their own: {{cta}}.""",
+Use only the product selected by the constraints. The uploaded poster artwork is the exact artwork shown in the final
+images. It is NOT being redesigned or personalised: do not invent another city, names, dates, race, map, colours,
+text or any other details that are not in the selected product's name and description.
+Describe two distinct, photorealistic Moroccan interior settings for lifestyle photography of this exact poster.
+Focus scene descriptions only on the room, wall, furniture, lighting and surrounding decor. Do not describe a different
+poster or add any writing, labels, logos or decorative text to the artwork.
+The caption must describe the real product that viewers see, not an imagined personalised version. Do not claim
+that a city, couple, race, date or star map appears unless it is explicitly stated in the selected product's name
+or description. Invite people to order this design or contact {{name}}: {{cta}}.""",
     "topic_new": "Choose a fresh, specific, high-engagement topic from the content pillars. Do NOT repeat these recent topics: {{recent_topics}}",
     "topic_given": "Topic / angle requested: {{topic}}",
     "image_suffix": "Style: {{image_style}}. Avoid: {{avoid}}. Vertical composition, high detail, photorealistic.",
@@ -234,12 +234,8 @@ SCHEMAS["poster"] = """{
 }"""
 
 SCHEMAS["product"] = """{
-  "topic": "short label, e.g. 'Couple star map - Fès anniversary'",
+  "topic": "short label matching the selected existing product",
   "product_id": 1,
-  "variant": {"title": "main text printed on the poster (city, race or couple names)",
-              "subtitle": "second line (e.g. 'Là où tout a commencé', race name, country)",
-              "date": "date printed on the poster, e.g. '14 février 2025'",
-              "details": "one short line printed on the poster (runner name + time, or a tender phrase) - never a description of the design"},
   "frame": "oak, black, white or walnut",
   "scenes": ["scene 1: room, light, props, where the frame stands or hangs", "scene 2: a different room or moment"],
   "cta_title": "headline for the last carousel slide, max 6 words",
