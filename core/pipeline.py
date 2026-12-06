@@ -176,6 +176,54 @@ def _rewrite_caption(body, problems, b):
     return out.strip().strip('"').strip()
 
 
+
+def _ground_caption(caption, fmt, content, brand):
+    """Rewrite caption against resolved visual facts so copy cannot invent details absent from the artwork."""
+    if not caption:
+        return caption
+    facts = {"format": fmt, "topic": content.get("topic")}
+    if fmt == "product":
+        product = db.get_product(int(content.get("product_id") or 0)) or {}
+        facts.update({
+            "selected_product_name": product.get("name") or content.get("product"),
+            "selected_product_description": product.get("description") or "",
+            "visual_scenes": content.get("visual_scenes") or [],
+            "artwork_rule": "The uploaded artwork is shown unchanged. It was not personalised or redesigned.",
+            "forbidden_claims": "Do not invent or claim cities, couple names, dates, races, routes, star maps, colours or text not explicitly in the product name/description.",
+        })
+    elif fmt == "poster":
+        facts.update({k: content.get(k) for k in ("subject_type", "place", "peak", "route", "title", "theme", "layout") if content.get(k)})
+        facts["visual_rule"] = "The poster is a generated map/topographic/race design for the resolved subject above. Do not introduce a different place or event."
+    elif fmt == "image":
+        facts.update({"headline": content.get("hook"), "supporting_text": content.get("subtext"),
+                      "intended_image_description": content.get("image_prompt")})
+    elif fmt == "carousel":
+        facts["slides"] = [{"title": s.get("title"), "body": s.get("body"), "image_description": s.get("image_prompt")}
+                           for s in (content.get("slides") or []) if isinstance(s, dict)]
+    elif fmt == "video":
+        facts["scenes"] = [{"on_screen": s.get("text"), "narration": s.get("narration"),
+                            "intended_image_description": s.get("image_prompt")}
+                           for s in (content.get("scenes") or []) if isinstance(s, dict)]
+    prompt = (
+        f"Rewrite this {fmt} social caption for {brand.get('name', 'the brand')} in {brand.get('language', 'English')}. "
+        "Make every factual statement directly supported by the visual facts below. The caption must match what the viewer sees. "
+        "Do not invent or infer cities, people, dates, events, map features, product features, statistics or props. "
+        "If a detail is uncertain, omit it. Keep a natural specific hook, 2-4 short paragraphs, and exactly one clear CTA. "
+        "Preserve the brand's tone. Return caption text only, no hashtags.\n\n"
+        f"Confirmed visual facts (JSON):\n{json.dumps(facts, ensure_ascii=False)}\n\n"
+        f"Existing caption:\n{caption}\n\n"
+        f"Required CTA (use once, naturally): {brand.get('cta', '')}"
+    )
+    try:
+        return llm.chat([
+            {"role": "system", "content": "You are a careful social-media copy editor. Never add facts not present in the supplied context. Output caption text only."},
+            {"role": "user", "content": prompt},
+        ], temperature=0.2, max_tokens=700).strip().strip('"').strip() or caption
+    except Exception as exc:  # noqa: BLE001
+        log.warning("caption visual-alignment pass skipped: %s", exc)
+        return caption
+
+
 def _hashtags(b, tags):
     out, seen = [], set()
     for t in list(tags or []) + list(b.get("hashtags") or []):
@@ -327,8 +375,9 @@ def _generate(pid):
 
     if fails["n"]:
         warnings.insert(0, f"{fails['n']} image(s) fell back to a brand gradient. {fails['last'][:220]}")
+    grounded_caption = _ground_caption((content.get("caption") or "").strip(), fmt, content, b)
     caption, check = quality.finalize_caption(
-        (content.get("caption") or "").strip(), content.get("hashtags"), b,
+        grounded_caption, content.get("hashtags"), b,
         rewrite=lambda body, problems: _rewrite_caption(body, problems, b))
     content["caption_check"] = check
     if check["verdict"] == "FIX":
@@ -468,15 +517,12 @@ def _product_constraints(opts, brand=None):
         "typo": fresh("poster_typo", TYPOGRAPHY, avoid=2),
     }
     pk = opts["_pick"]
-    lang_rule = {"fr": "variant texts are in French", "en": "variant texts are in English (e.g. 'Where it all began')",
-                 "ar_sub": "variant texts are in French", "ar_title": "variant texts are in French"}[pk["lang"]]
     rules = [f"product_id must be {p['id']} ({p['name']})" if p else "",
-             f"the personalised version is for the city of {pk['city']}",
-             f"its colour palette is {pk['palette']}",
-             f"scene 1 is the poster {pk['rooms'][0]}", f"scene 2 is the poster {pk['rooms'][1]}",
-             f"frame is {pk['frame']}", lang_rule,
-             "variant.details is a short line printed on the poster (a tender phrase, runner name or time), never a "
-             "description of the design or its colours"]
+             "use the selected uploaded artwork exactly as it is; do not invent or claim a personalised replacement design",
+             f"scene 1 is a room setting for the existing poster: {pk['rooms'][0]}",
+             f"scene 2 is a different room setting for the existing poster: {pk['rooms'][1]}",
+             f"frame style is {pk['frame']}",
+             "caption facts must be limited to the selected product name and description; no invented cities, names, dates, routes or artwork details"]
     out = "Constraints: " + "; ".join(r for r in rules if r) + "."
     return out + ("\n" + _events.angle(ev) if ev else "")
 
@@ -568,7 +614,8 @@ def _make_product_media(prof, content, opts, out_dir):
     frame = pk.get("frame") or (content.get("frame") if content.get("frame") in FRAMES else _r.choice(list(FRAMES)))
     rooms = pk.get("rooms") or [fresh("room", ROOMS), fresh("room", ROOMS)]
     llm_scenes = [s for s in (content.get("scenes") or []) if isinstance(s, str) and s.strip()]
-    scenes = [f"{rooms[i]}. {llm_scenes[i]}" if i < len(llm_scenes) else rooms[i] for i in range(2)]
+    scenes = [llm_scenes[i] if i < len(llm_scenes) else rooms[i] for i in range(2)]
+    content["visual_scenes"] = scenes
     output = opts.get("output") or "carousel"
     if output == "story":
         return _make_story(img, prof, content, opts, out_dir)
@@ -602,7 +649,7 @@ def _make_product_media(prof, content, opts, out_dir):
             db.use_mockup(mock["id"])
         elif mode == "ai_scene" and config.IMAGE_PROVIDER != "none":
             try:
-                room, warn = images.generate(posters.ai_room_prompt(), size[0], size[1], b)
+                room, warn = images.generate(posters.ai_room_prompt(scene=sc), size[0], size[1], b)
                 if warn:
                     warnings.append(f"AI room generation warning: {str(warn)[:140]}")
                     room = None
