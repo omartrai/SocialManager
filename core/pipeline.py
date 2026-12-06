@@ -797,6 +797,8 @@ def _make_poster_media(prof, content, opts, out_dir):
                    "tagline": content.get("tagline"), "signature": b["name"],
                    "route": {"name": route["name"], "points": route["points"], "distance_km": route["distance_km"],
                              "gain_m": route["gain_m"], "time": route.get("time") or "", "date": route.get("date") or ""}}
+        content["route"] = route["name"]
+        content["title"] = route["name"]
         content["topic"] = content.get("topic") or route["name"]
     elif kind == "peak":
         peaks = parse_peaks(b) or [{"name": "Toubkal", "elevation": "4 167 m", "range": "Haut-Atlas", "query": "Toubkal"}]
@@ -817,6 +819,7 @@ def _make_poster_media(prof, content, opts, out_dir):
         subject = {"kind": "city", **place, "title": place["name"], "signature": b["name"],
                    "tagline": content.get("tagline")}
         content["place"] = place["name"]
+        content["title"] = place["name"]
         content["topic"] = content.get("topic") or f"{place['name']} map"
 
     th = opts.get("theme") if opts.get("theme") not in (None, "", "auto") else content.get("theme")
