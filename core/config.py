@@ -34,6 +34,7 @@ TIMEZONE = env("TIMEZONE", "Africa/Casablanca")
 LLM_BASE_URL = env("LLM_BASE_URL", "https://openrouter.ai/api/v1").rstrip("/")
 LLM_API_KEY = env("LLM_API_KEY", env("OPENROUTER_API_KEY"))
 LLM_MODEL = env("LLM_MODEL", "openrouter/free")
+LLM_FALLBACK_MODEL = env("LLM_FALLBACK_MODEL")
 
 # Image generation: pollinations | fal | openrouter | none
 IMAGE_PROVIDER = env("IMAGE_PROVIDER", "pollinations").lower()
