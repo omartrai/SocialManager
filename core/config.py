@@ -30,10 +30,11 @@ APP_PASSWORD = env("APP_PASSWORD")
 SECRET_KEY = env("SECRET_KEY", "change-me-" + (APP_PASSWORD or "dev"))
 TIMEZONE = env("TIMEZONE", "Africa/Casablanca")
 
-# Text generation (any OpenAI-compatible endpoint; OpenRouter by default)
-LLM_BASE_URL = env("LLM_BASE_URL", "https://openrouter.ai/api/v1").rstrip("/")
-LLM_API_KEY = env("LLM_API_KEY", env("OPENROUTER_API_KEY"))
-LLM_MODEL = env("LLM_MODEL", "openrouter/free")
+# Text generation (fal.ai OpenAI-compatible LLM endpoint by default)
+LLM_PROVIDER = env("LLM_PROVIDER", "fal").lower()
+LLM_BASE_URL = env("LLM_BASE_URL", "https://fal.run/openrouter/router/openai/v1").rstrip("/")
+LLM_API_KEY = env("LLM_API_KEY", env("FAL_KEY", env("OPENROUTER_API_KEY")))
+LLM_MODEL = env("LLM_MODEL", "google/gemini-2.5-flash")
 LLM_FALLBACK_MODEL = env("LLM_FALLBACK_MODEL")
 
 # Image generation: pollinations | fal | openrouter | none
