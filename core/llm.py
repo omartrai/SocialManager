@@ -33,8 +33,10 @@ def chat(messages, temperature=0.8, max_tokens=3500):
     if not config.LLM_API_KEY:
         raise LLMError("LLM_API_KEY (or OPENROUTER_API_KEY) is not set")
 
+    provider = getattr(config, "LLM_PROVIDER", "openai").lower()
+    auth_scheme = "Key" if provider == "fal" else "Bearer"
     headers = {
-        "Authorization": f"Bearer {config.LLM_API_KEY}",
+        "Authorization": f"{auth_scheme} {config.LLM_API_KEY}",
         "Content-Type": "application/json",
         "HTTP-Referer": "https://github.com/omartrai/SocialManager",
         "X-Title": "Social Manager",
